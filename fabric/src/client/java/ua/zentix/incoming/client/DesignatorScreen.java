@@ -8,7 +8,6 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import ua.zentix.incoming.Content;
-import ua.zentix.incoming.LoadoutLimits;
 import ua.zentix.incoming.SetLoadout;
 import ua.zentix.incoming.strike.Loadout;
 
@@ -59,7 +58,7 @@ final class DesignatorScreen extends Screen {
     }
 
     private void select(Loadout requested) {
-        selected = LoadoutLimits.DEFAULT.clamp(requested);
+        selected = IncomingClient.limits().clamp(requested);
         weapon.setMessage(selected.weapon().displayName());
         count.setMessage(Component.translatable("incoming.remote.count", selected.count()));
         spread.setMessage(Component.translatable("incoming.remote.spread", selected.spread()));

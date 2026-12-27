@@ -1,0 +1,48 @@
+package ua.zentix.incoming;
+
+import net.fabricmc.fabric.api.gamerule.v1.GameRuleBuilder;
+import net.fabricmc.fabric.api.gamerule.v1.GameRuleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.gamerules.GameRule;
+import net.minecraft.world.level.gamerules.GameRules;
+import ua.zentix.incoming.strike.Loadout;
+
+/** Vanilla owns world persistence and operator checks. Only the rule definitions are static. */
+final class WorldRules {
+    static final GameRule<Integer> SALVO = GameRuleBuilder.forInteger(LoadoutLimits.DEFAULT.maxSalvo())
+            .range(1, Loadout.MAX_COUNT).buildAndRegister(Incoming.id("max_salvo"));
+    static final GameRule<Integer> SPREAD = GameRuleBuilder.forInteger(LoadoutLimits.DEFAULT.maxSpread())
+            .range(0, Loadout.MAX_SPREAD).buildAndRegister(Incoming.id("max_spread"));
+    static final GameRule<Integer> YIELD = GameRuleBuilder.forInteger(LoadoutLimits.DEFAULT.maxYield())
+            .range(1, Loadout.Nuke.MAX_YIELD).buildAndRegister(Incoming.id("max_yield"));
+    static final GameRule<Boolean> CARRIERS = GameRuleBuilder.forBoolean(LoadoutLimits.DEFAULT.carrierNukes())
+            .buildAndRegister(Incoming.id("carrier_nukes"));
+
+    private WorldRules() {}
+
+    static LoadoutLimits read(GameRules rules) {
+        return new LoadoutLimits(rules.get(SALVO), rules.get(SPREAD), rules.get(YIELD), rules.get(CARRIERS));
+    }
+
+    static void initialize() {
+        ServerPlayConnectionEvents.JOIN.register((connection, sender, server) ->
+                send(connection.player, read(server.getGameRules())));
+        GameRuleEvents.changeCallback(SALVO).register(WorldRules::refresh);
+        GameRuleEvents.changeCallback(SPREAD).register(WorldRules::refresh);
+        GameRuleEvents.changeCallback(YIELD).register(WorldRules::refresh);
+        GameRuleEvents.changeCallback(CARRIERS).register(WorldRules::refresh);
+    }
+
+    private static void refresh(Object value, MinecraftServer server) {
+        if (server == null) return;
+        var limits = read(server.getGameRules());
+        for (var player : server.getPlayerList().getPlayers()) send(player, limits);
+    }
+
+    private static void send(ServerPlayer player, LoadoutLimits limits) {
+        if (ServerPlayNetworking.canSend(player, LoadoutLimits.TYPE)) ServerPlayNetworking.send(player, limits);
+    }
+}

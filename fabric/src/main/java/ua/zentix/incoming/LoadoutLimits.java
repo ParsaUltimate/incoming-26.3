@@ -1,9 +1,26 @@
 package ua.zentix.incoming;
 
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import ua.zentix.incoming.strike.Loadout;
 
 /** Server-side limits for stored settings, independent of launch permission. */
-public record LoadoutLimits(int maxSalvo, int maxSpread, int maxYield, boolean carrierNukes) {
+public record LoadoutLimits(int maxSalvo, int maxSpread, int maxYield, boolean carrierNukes) implements CustomPacketPayload {
+    public static final Type<LoadoutLimits> TYPE = new Type<>(Incoming.id("loadout_limits"));
+    public static final StreamCodec<ByteBuf, LoadoutLimits> CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, LoadoutLimits::maxSalvo,
+            ByteBufCodecs.VAR_INT, LoadoutLimits::maxSpread,
+            ByteBufCodecs.VAR_INT, LoadoutLimits::maxYield,
+            ByteBufCodecs.BOOL, LoadoutLimits::carrierNukes,
+            LoadoutLimits::new);
+
+    @Override
+    public Type<LoadoutLimits> type() {
+        return TYPE;
+    }
+
     public static final LoadoutLimits DEFAULT = new LoadoutLimits(30, 150, Loadout.Nuke.DEFAULT_MAX_YIELD, true);
 
     public LoadoutLimits {

@@ -1,4 +1,8 @@
 {
+  "gamerule.incoming.max_salvo": "Наибольший залп, шт.",
+  "gamerule.incoming.max_spread": "Наибольший разброс, блоков",
+  "gamerule.incoming.max_yield": "Наибольшая мощность, кт",
+  "gamerule.incoming.carrier_nukes": "Ядерная БЧ на ракете и B-2",
   "itemGroup.incoming": "Incoming",
   "item.incoming.strike_designator": "Пульт наведения",
   "item.incoming.strike_designator.loadout": "%s · %s шт. · разброс %s бл.",

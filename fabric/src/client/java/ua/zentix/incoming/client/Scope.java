@@ -14,7 +14,6 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import ua.zentix.incoming.Content;
-import ua.zentix.incoming.LoadoutLimits;
 import ua.zentix.incoming.SetLoadout;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.strike.Loadout;
@@ -51,7 +50,7 @@ public final class Scope {
         var held = p.getItemInHand(hand);
         if (held.getItem() != Content.DESIGNATOR) return false;
         var current = held.getOrDefault(Content.LOADOUT, Loadout.DEFAULT);
-        var next = LoadoutLimits.DEFAULT.clamp(current.withWeapon(
+        var next = IncomingClient.limits().clamp(current.withWeapon(
                 vertical < 0 ? current.weapon().next() : current.weapon().previous()));
         held.set(Content.LOADOUT, next);
         ClientPlayNetworking.send(new SetLoadout(hand, next));

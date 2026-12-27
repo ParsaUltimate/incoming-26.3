@@ -16,12 +16,14 @@ public final class Incoming implements ModInitializer {
     @Override
     public void onInitialize() {
         Content.initialize();
+        PayloadTypeRegistry.clientboundPlay().register(LoadoutLimits.TYPE, LoadoutLimits.CODEC);
+        WorldRules.initialize();
         PayloadTypeRegistry.serverboundPlay().register(SetLoadout.TYPE, SetLoadout.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SetLoadout.TYPE, (packet, context) -> {
             var player = context.player();
             var held = player.getItemInHand(packet.hand());
             if (player.isSpectator() || !player.isAlive() || held.getItem() != Content.DESIGNATOR) return;
-            held.set(Content.LOADOUT, LoadoutLimits.DEFAULT.clamp(packet.loadout()));
+            held.set(Content.LOADOUT, WorldRules.read(player.level().getGameRules()).clamp(packet.loadout()));
         });
     }
 }

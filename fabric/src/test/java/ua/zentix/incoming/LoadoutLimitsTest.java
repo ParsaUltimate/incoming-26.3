@@ -29,6 +29,22 @@ class LoadoutLimitsTest {
     }
 
     @Test
+    void worldLimitsRoundTripAndRejectInvalidRanges() {
+        var limits = new LoadoutLimits(7, 0, 1, false);
+        var buffer = Unpooled.buffer();
+        try {
+            LoadoutLimits.CODEC.encode(buffer, limits);
+            assertEquals(limits, LoadoutLimits.CODEC.decode(buffer));
+            assertFalse(buffer.isReadable());
+        } finally {
+            buffer.release();
+        }
+        assertThrows(IllegalArgumentException.class, () -> new LoadoutLimits(0, 10, 1, true));
+        assertThrows(IllegalArgumentException.class, () -> new LoadoutLimits(1, 501, 1, true));
+        assertThrows(IllegalArgumentException.class, () -> new LoadoutLimits(1, 0, 1001, true));
+    }
+
+    @Test
     void bothHandsAndAllWeaponIdsRoundTrip() {
         for (var hand : InteractionHand.values()) {
             for (var weapon : WeaponType.menu()) {

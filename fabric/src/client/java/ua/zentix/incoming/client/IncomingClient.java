@@ -2,6 +2,7 @@ package ua.zentix.incoming.client;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.ChatFormatting;
@@ -9,13 +10,23 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import ua.zentix.incoming.Content;
+import ua.zentix.incoming.LoadoutLimits;
 import ua.zentix.incoming.SetLoadout;
 import ua.zentix.incoming.strike.Loadout;
 
 public final class IncomingClient implements ClientModInitializer {
+    // Client thread only. Never retain the previous server's policy.
+    private static LoadoutLimits limits = LoadoutLimits.DEFAULT;
+
+    static LoadoutLimits limits() {
+        return limits;
+    }
+
     @Override
     public void onInitializeClient() {
         Scope.initialize();
+        ClientPlayNetworking.registerGlobalReceiver(LoadoutLimits.TYPE, (packet, context) -> limits = packet);
+        ClientPlayConnectionEvents.DISCONNECT.register((connection, client) -> limits = LoadoutLimits.DEFAULT);
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!level.isClientSide() || !player.isShiftKeyDown() || player.isSpectator()) return InteractionResult.PASS;
             var held = player.getItemInHand(hand);

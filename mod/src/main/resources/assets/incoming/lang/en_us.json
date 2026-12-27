@@ -1,4 +1,8 @@
 {
+  "gamerule.incoming.max_salvo": "Maximum salvo size",
+  "gamerule.incoming.max_spread": "Maximum spread, blocks",
+  "gamerule.incoming.max_yield": "Maximum yield, kt",
+  "gamerule.incoming.carrier_nukes": "Nuclear warhead on missile and B-2",
   "itemGroup.incoming": "Incoming",
   "item.incoming.strike_designator": "Strike Designator",
   "item.incoming.strike_designator.loadout": "%s · ×%s · spread %s blocks",

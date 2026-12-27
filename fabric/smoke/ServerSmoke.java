@@ -35,9 +35,11 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
         var trinitite = BuiltInRegistries.BLOCK.getValue(Incoming.id("trinitite"));
         if (trinitite == null || trinitite == Blocks.AIR) throw new AssertionError("Missing trinitite");
         if (Files.exists(Path.of("verify-reload"))) {
+            if (WorldRules.read(server.getGameRules()).maxSalvo() != 7) throw new AssertionError("Lost rule");
             if (level.getBlockState(pos).getBlock() != trinitite) throw new AssertionError("Trinitite lost");
             System.out.println("INCOMING_SMOKE_RELOADED");
         } else {
+            server.getGameRules().set(WorldRules.SALVO, 7, server);
             if (!level.setBlockAndUpdate(pos, trinitite.defaultBlockState())) throw new AssertionError("Placement");
             System.out.println("INCOMING_SMOKE_PLACED");
         }
