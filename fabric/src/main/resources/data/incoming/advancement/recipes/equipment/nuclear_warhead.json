@@ -4,7 +4,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "incoming:nuclear_warhead"
+        "recipes": "incoming:nuclear_warhead"
       }
     },
     "has_strike_designator": {

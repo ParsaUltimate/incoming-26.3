@@ -4,7 +4,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "incoming:shahed_vanilla"
+        "recipes": "incoming:shahed_vanilla"
       }
     },
     "has_strike_designator": {

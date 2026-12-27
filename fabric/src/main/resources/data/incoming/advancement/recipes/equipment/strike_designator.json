@@ -4,7 +4,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "incoming:strike_designator"
+        "recipes": "incoming:strike_designator"
       }
     },
     "has_compass": {

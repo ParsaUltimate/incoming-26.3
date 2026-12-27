@@ -4,7 +4,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "incoming:cruise_missile_vanilla"
+        "recipes": "incoming:cruise_missile_vanilla"
       }
     },
     "has_strike_designator": {

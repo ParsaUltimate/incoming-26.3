@@ -22,7 +22,7 @@ PY
 touch run/incoming-smoke-only
 if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
     echo 'eula=true' >run/eula.txt
-    printf 'server-ip=127.0.0.1\nserver-port=0\nlevel-type=minecraft:flat\nview-distance=3\nsimulation-distance=3\n' >run/server.properties
+    printf 'server-ip=127.0.0.1\nserver-port=0\nview-distance=3\nsimulation-distance=3\n' >run/server.properties
     timeout 7m ./gradlew runServer --console=plain | tee first.log
     grep -F INCOMING_SMOKE_PLACED first.log
     touch run/verify-reload

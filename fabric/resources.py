@@ -37,6 +37,8 @@ def generate():
         advancement = json.loads(unlock.read_text(encoding='utf8'))
         if advancement.pop('neoforge:conditions', []) != conditions:
             raise ValueError(f'Inconsistent conditions in {unlock}')
+        unlocked = advancement["criteria"]["has_the_recipe"]["conditions"]
+        unlocked["recipes"] = unlocked.pop("recipe")
         yield unlock.relative_to(SOURCE).as_posix(), advancement
     yield 'data/minecraft/tags/block/mineable/pickaxe.json', {'values': ['incoming:trinitite']}
 

@@ -4,7 +4,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "incoming:interceptor_vanilla"
+        "recipes": "incoming:interceptor_vanilla"
       }
     },
     "has_strike_designator": {

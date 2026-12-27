@@ -4,7 +4,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "incoming:bunker_buster"
+        "recipes": "incoming:bunker_buster"
       }
     },
     "has_strike_designator": {
