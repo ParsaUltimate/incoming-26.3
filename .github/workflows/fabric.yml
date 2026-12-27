@@ -29,6 +29,11 @@ jobs:
         with:
           name: fabric-test-results
           path: fabric/build/test-results/test/
+      - name: Install software graphics for the isolated client
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mesa-utils libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libvulkan1 xvfb xauth
       - name: Exercise the title screen and disposable world
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:

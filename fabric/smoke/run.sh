@@ -32,7 +32,8 @@ else
     echo "Server skipped. Set INCOMING_TEST_EULA=accepted only if you agree to https://aka.ms/MinecraftEULA."
 fi
 echo 'onboardAccessibility:false' >run/options.txt
-export LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null SDL_AUDIODRIVER=dummy
-timeout 10m xvfb-run -a -s '-screen 0 1280x720x24' ./gradlew runClient --console=plain | tee client.log
+export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe ALSOFT_DRIVERS=null SDL_AUDIO_DRIVER=dummy SDL_VIDEO_DRIVER=x11
+timeout --kill-after=10s 4m xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
+    bash -ec 'glxinfo -B && exec ./gradlew runClient --console=plain' | tee client.log
 grep -F INCOMING_SMOKE_TITLE client.log
 grep -F INCOMING_SMOKE_EDITOR client.log
