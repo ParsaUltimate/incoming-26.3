@@ -28,7 +28,10 @@ public final class ClientSmoke implements ClientModInitializer {
             if (++ticks % 200 == 0) {
                 System.out.println("Smoke screen " + client.gui.screen() + " overlay " + client.gui.overlay());
             }
-            if (ticks > 2400) throw new AssertionError("Timed out waiting for menu and editor");
+            if (client.gui.screen() instanceof net.minecraft.client.gui.screens.DisconnectedScreen failed) {
+                throw new AssertionError("Loopback disconnected: " + failed.getNarrationMessage().getString());
+            }
+            if (ticks > 1600) throw new AssertionError("Timed out waiting for title, editor or settings sync");
             if (client.gui.overlay() != null) return;
             if (client.gui.screen() instanceof TitleScreen && ++titleTicks == 20) {
                 if (client.getSoundManager().getSoundEvent(ua.zentix.incoming.Incoming.id("designator.lock")) == null) {

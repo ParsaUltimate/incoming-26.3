@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 scratch=$(mktemp -d)
 cleanup() {
+    if [[ -f "$scratch/fabric/second.log" ]]; then tail -100 "$scratch/fabric/second.log"; fi
     if [[ -n ${server_pid:-} ]]; then
         kill "$server_pid" 2>/dev/null || true
         wait "$server_pid" || true
@@ -43,7 +44,7 @@ with socket.socket() as s:
     print(s.getsockname()[1])
 PY
     port=$(cat ../client/run/test-port)
-    printf 'server-ip=127.0.0.1\nserver-port=%s\nonline-mode=false\nenforce-secure-profile=false\nview-distance=3\nsimulation-distance=3\n' "$port" >run/server.properties
+    printf 'server-ip=127.0.0.1\nserver-port=%s\nonline-mode=false\nenforce-secure-profile=false\nview-distance=3\nsimulation-distance=3\npause-when-empty-seconds=-1\n' "$port" >run/server.properties
     touch run/await-client
     timeout --kill-after=10s 7m ./gradlew runServer --console=plain >second.log 2>&1 &
     server_pid=$!
