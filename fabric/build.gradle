@@ -1,0 +1,63 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-Xlint:all')
+}
+
+loom {
+    splitEnvironmentSourceSets()
+    mods {
+        incoming {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    compileOnly 'org.jetbrains:annotations:26.0.2'
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Keep both targets on the same implementation of the portable models.
+def shared = file('../mod/src')
+def pkg = 'ua/zentix/incoming/'
+def models = ['nuclear/model/*.java', 'sound/*.java', 'entity/FlightPhase.java',
+              'strike/ThrustCurve.java', 'strike/Article.java', 'util/Stability.java', 'strike/Loadout.java', 'strike/TargetMode.java',
+              'net/LodBatchFlow.java', 'grid/Districts.java', 'warhead/BreachModel.java',
+              'util/StandardAtmosphere.java', 'util/Visibility.java', 'util/noise/FastNoiseLite.java']
+compileJava.source(fileTree(new File(shared, 'main/java')) {
+    models.each { include pkg + it }
+})
+compileTestJava.source(fileTree(new File(shared, 'test/java')) {
+    ['nuclear/model/*Test.java', 'sound/*Test.java', 'grid/DistrictsTest.java',
+     'net/LodBatchFlowTest.java', 'strike/LoadoutTest.java'].each { include pkg + it }
+    // These fixtures require the world material registry, client exposure or full weapon specs.
+    ['BlastDamage', 'FlashLight', 'FuelFireball', 'FuelPool', 'HobBlast', 'PulseIgnition'].each {
+        exclude pkg + "nuclear/model/${it}Test.java"
+    }
+})
+test { useJUnitPlatform() }
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand version: project.version }
+    from(new File(shared, 'main/resources')) {
+        include 'incoming.png', 'META-INF/*.txt', 'assets/incoming/lang/**',
+                'assets/incoming/sounds/**', 'assets/incoming/sounds.json',
+                'assets/incoming/textures/**', 'assets/incoming/models/item/**',
+                'assets/incoming/models/block/trinitite.json', 'assets/incoming/blockstates/trinitite.json',
+                'data/incoming/loot_table/blocks/trinitite.json', 'data/incoming/damage_type/**'
+    }
+    from('..') { include 'LICENSE', 'SOUND-CREDITS.md' }
+}

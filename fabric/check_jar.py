@@ -1,0 +1,39 @@
+"""Verify the development artifact without launching Minecraft."""
+import json
+import sys
+from zipfile import ZipFile
+
+with ZipFile(sys.argv[1]) as jar:
+    names = set(jar.namelist())
+    metadata = json.loads(jar.read('fabric.mod.json'))
+    assert metadata['id'] == 'incoming' and metadata['license'] == 'GPL-3.0-only'
+    assert metadata['depends']['minecraft'] == '=26.3'
+    assert '$' not in metadata['version']
+    for side in ['main', 'client']:
+        for entry in metadata['entrypoints'][side]:
+            assert entry.replace('.', '/') + '.class' in names, entry
+    for path in ['LICENSE', 'SOUND-CREDITS.md', 'META-INF/ASSET-NOTICES.txt',
+                 'META-INF/LICENSE-FastNoiseLite.txt', 'incoming.png',
+                 'assets/incoming/lang/en_us.json', 'assets/incoming/lang/ru_ru.json']:
+        assert jar.read(path), path
+    for path in names:
+        assert not path.endswith(('neoforge.mods.toml', 'accesstransformer.cfg', 'incoming.mixins.json')), path
+        if path.endswith('.class'):
+            data = jar.read(path)
+            assert b'net/neoforged/' not in data, path
+            if '/incoming/client/' not in path:
+                assert b'net/minecraft/client/' not in data and b'net/fabricmc/fabric/api/client/' not in data, path
+        if path.endswith('.json') and path.startswith('data/'):
+            assert b'neoforge:' not in jar.read(path), path
+    sounds = json.loads(jar.read('assets/incoming/sounds.json'))
+    for event in sounds.values():
+        for entry in event['sounds']:
+            sound = entry if isinstance(entry, str) else entry['name']
+            if sound.startswith('incoming:'):
+                path = 'assets/incoming/sounds/' + sound.split(':')[1] + '.ogg'
+                assert jar.read(path).startswith(b'OggS'), path
+    for name in ['strike_designator', 'shahed', 'lancet', 'cruise_missile', 'grad_rockets', 'icbm',
+                 'bunker_buster', 'nuclear_warhead', 'interceptor', 'geiger_counter', 'trinitite']:
+        assert f'assets/incoming/items/{name}.json' in names, name
+        assert f'assets/incoming/models/item/{name}.json' in names, name
+    print(f"Incoming {metadata['version']}, {len(sounds)} sound events, archive checks passed")

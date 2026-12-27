@@ -1,0 +1,36 @@
+package ua.zentix.incoming.client;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
+import ua.zentix.incoming.Content;
+import ua.zentix.incoming.SetLoadout;
+import ua.zentix.incoming.strike.Loadout;
+
+public final class IncomingClient implements ClientModInitializer {
+    @Override
+    public void onInitializeClient() {
+        UseItemCallback.EVENT.register((player, level, hand) -> {
+            if (!level.isClientSide() || !player.isShiftKeyDown() || player.isSpectator()) return InteractionResult.PASS;
+            var held = player.getItemInHand(hand);
+            if (held.getItem() != Content.DESIGNATOR || !ClientPlayNetworking.canSend(SetLoadout.TYPE)) {
+                return InteractionResult.PASS;
+            }
+            Minecraft.getInstance().gui.setScreen(new DesignatorScreen(hand, held.getOrDefault(Content.LOADOUT, Loadout.DEFAULT)));
+            return InteractionResult.SUCCESS;
+        });
+        ItemTooltipCallback.EVENT.register((stack, context, flags, lines) -> {
+            if (stack.getItem() == Content.DESIGNATOR) {
+                var chosen = stack.getOrDefault(Content.LOADOUT, Loadout.DEFAULT);
+                lines.add(Component.translatable("item.incoming.strike_designator.loadout", chosen.weapon().displayName(),
+                        chosen.count(), chosen.spread()).withStyle(ChatFormatting.GOLD));
+                lines.add(Component.translatable("item.incoming.strike_designator.hint.menu").withStyle(ChatFormatting.GRAY));
+            }
+        });
+    }
+}

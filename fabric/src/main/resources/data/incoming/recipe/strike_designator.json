@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " R ",
+    "ISI",
+    " C "
+  ],
+  "key": {
+    "R": "minecraft:redstone",
+    "I": "minecraft:iron_ingot",
+    "S": "minecraft:spyglass",
+    "C": "minecraft:compass"
+  },
+  "result": {
+    "id": "incoming:strike_designator",
+    "count": 1
+  }
+}

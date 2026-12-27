@@ -1,0 +1,27 @@
+package ua.zentix.incoming;
+
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.resources.Identifier;
+
+public final class Incoming implements ModInitializer {
+    public static final String MOD_ID = "incoming";
+    public static final String CAMERA_KEY = "key.incoming.camera";
+
+    public static Identifier id(String name) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, name);
+    }
+
+    @Override
+    public void onInitialize() {
+        Content.initialize();
+        PayloadTypeRegistry.serverboundPlay().register(SetLoadout.TYPE, SetLoadout.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(SetLoadout.TYPE, (packet, context) -> {
+            var player = context.player();
+            var held = player.getItemInHand(packet.hand());
+            if (player.isSpectator() || !player.isAlive() || held.getItem() != Content.DESIGNATOR) return;
+            held.set(Content.LOADOUT, LoadoutLimits.DEFAULT.clamp(packet.loadout()));
+        });
+    }
+}

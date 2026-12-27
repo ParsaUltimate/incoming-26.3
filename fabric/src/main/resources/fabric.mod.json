@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "incoming",
+  "version": "${version}",
+  "name": "Incoming",
+  "description": "Fabric development build. Incomplete port for disposable test worlds only.",
+  "authors": ["ZentixUA"],
+  "contact": {
+    "sources": "https://github.com/ParsaUltimate/incoming-26.3",
+    "homepage": "https://github.com/zentixua/incoming"
+  },
+  "license": "GPL-3.0-only",
+  "icon": "incoming.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["ua.zentix.incoming.Incoming"],
+    "client": ["ua.zentix.incoming.client.IncomingClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "fabric-api": ">=0.170.0",
+    "minecraft": "=26.3",
+    "java": ">=25"
+  }
+}

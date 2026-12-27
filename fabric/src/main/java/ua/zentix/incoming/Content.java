@@ -1,0 +1,84 @@
+package ua.zentix.incoming;
+
+import com.mojang.serialization.Codec;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
+import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import ua.zentix.incoming.registry.ModSounds;
+import ua.zentix.incoming.strike.Loadout;
+
+import java.util.List;
+import java.util.function.Function;
+
+import static ua.zentix.incoming.Incoming.id;
+
+public final class Content {
+    private Content() {}
+    private static final int MAX_LINKS = 16;
+
+    public static final DataComponentType<Loadout> LOADOUT = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE, id("loadout"), DataComponentType.<Loadout>builder()
+                    .persistent(Loadout.CODEC).networkSynchronized(Loadout.STREAM_CODEC).build());
+    public static final DataComponentType<Integer> ROUNDS = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE, id("rounds"), DataComponentType.<Integer>builder()
+                    .persistent(Codec.intRange(1, Integer.MAX_VALUE)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+    public static final DataComponentType<List<GlobalPos>> LAUNCHERS = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE, id("launchers"), DataComponentType.<List<GlobalPos>>builder()
+                    .persistent(GlobalPos.CODEC.sizeLimitedListOf(MAX_LINKS))
+                    .networkSynchronized(GlobalPos.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_LINKS))).build());
+
+    public static final Item DESIGNATOR = item("strike_designator", p ->
+            new DesignatorItem(p.stacksTo(1).rarity(Rarity.EPIC).component(LOADOUT, Loadout.DEFAULT)));
+    public static final Item GEIGER_COUNTER = item("geiger_counter", p -> new Item(p.stacksTo(1)));
+    public static final Item INTERCEPTOR = munition("interceptor", 16, Rarity.COMMON);
+    public static final Item SHAHED = munition("shahed", 16, Rarity.COMMON);
+    public static final Item LANCET = munition("lancet", 16, Rarity.COMMON);
+    public static final Item CRUISE_MISSILE = munition("cruise_missile", 16, Rarity.UNCOMMON);
+    public static final Item GRAD_ROCKETS = munition("grad_rockets", 16, Rarity.COMMON);
+    public static final Item BUNKER_BUSTER = munition("bunker_buster", 16, Rarity.RARE);
+    public static final Item ICBM = munition("icbm", 1, Rarity.EPIC);
+    public static final Item NUCLEAR_WARHEAD = munition("nuclear_warhead", 1, Rarity.EPIC);
+
+    private static Item munition(String name, int size, Rarity rarity) {
+        return item(name, p -> new Item(p.stacksTo(size).rarity(rarity)));
+    }
+
+    private static Item item(String name, Function<Item.Properties, Item> factory) {
+        var key = ResourceKey.create(Registries.ITEM, id(name));
+        return Registry.register(BuiltInRegistries.ITEM, key, factory.apply(new Item.Properties().setId(key)));
+    }
+
+    static void initialize() {
+        var key = ResourceKey.create(Registries.BLOCK, id("trinitite"));
+        var glass = Registry.register(BuiltInRegistries.BLOCK, key, new Block(BlockBehaviour.Properties.of()
+                .setId(key).mapColor(MapColor.COLOR_GREEN).strength(1.5f, 6.0f)
+                .requiresCorrectToolForDrops().sound(SoundType.GLASS)));
+        Item trinitite = item("trinitite", p -> new BlockItem(glass, p.useBlockDescriptionPrefix()));
+        var tab = ResourceKey.create(Registries.CREATIVE_MODE_TAB, id("main"));
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, tab, FabricCreativeModeTab.builder()
+                .title(Component.translatable("itemGroup.incoming")).icon(DESIGNATOR::getDefaultInstance).build());
+        var entries = List.of(DESIGNATOR, GEIGER_COUNTER, trinitite, SHAHED, LANCET, CRUISE_MISSILE,
+                GRAD_ROCKETS, BUNKER_BUSTER, ICBM, NUCLEAR_WARHEAD, INTERCEPTOR);
+        CreativeModeTabEvents.modifyOutputEvent(tab).register(output -> entries.reversed().forEach(output::prepend));
+        ModSounds.initialize();
+        for (String name : List.of("smoke", "fire", "spark", "flash", "ring", "none")) {
+            Registry.register(BuiltInRegistries.PARTICLE_TYPE, id(name), FabricParticleTypes.simple(!name.equals("none")));
+        }
+
+    }
+}
