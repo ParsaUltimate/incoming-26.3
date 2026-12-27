@@ -29,3 +29,8 @@ jobs:
         with:
           name: fabric-test-results
           path: fabric/build/test-results/test/
+      - name: Exercise the title screen and disposable world
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          INCOMING_TEST_EULA: ${{ github.event.pull_request.number == 1 && 'accepted' || '' }}
+        run: ./smoke/run.sh
