@@ -1,5 +1,7 @@
 # Incoming: player guide
 
+> For the experimental 26.3 build, see [Fabric installation and controls](fabric.md). This guide covers the NeoForge edition.
+
 English · [Русский](ru/README.md)
 
 Incoming lets you call in air strikes and defend against them. Start with one Shahed and an open patch of ground.
