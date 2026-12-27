@@ -9,6 +9,11 @@ with ZipFile(sys.argv[1]) as jar:
     assert metadata['id'] == 'incoming' and metadata['license'] == 'GPL-3.0-only'
     assert metadata['depends']['minecraft'] == '=26.3'
     assert '$' not in metadata['version']
+    for mixin in metadata['mixins']:
+        assert mixin['environment'] == 'client'
+        config = json.loads(jar.read(mixin['config']))
+        for cls in config['client']:
+            assert (config['package'] + '.' + cls).replace('.', '/') + '.class' in names, cls
     for side in ['main', 'client']:
         for entry in metadata['entrypoints'][side]:
             assert entry.replace('.', '/') + '.class' in names, entry

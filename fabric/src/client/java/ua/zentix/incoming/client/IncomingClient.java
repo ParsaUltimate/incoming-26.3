@@ -15,6 +15,7 @@ import ua.zentix.incoming.strike.Loadout;
 public final class IncomingClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        Scope.initialize();
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!level.isClientSide() || !player.isShiftKeyDown() || player.isSpectator()) return InteractionResult.PASS;
             var held = player.getItemInHand(hand);
