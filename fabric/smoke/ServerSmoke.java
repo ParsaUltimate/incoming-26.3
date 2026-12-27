@@ -4,6 +4,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -17,6 +19,11 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
     @Override
     public void onInitializeServer() {
         ServerLifecycleEvents.SERVER_STARTED.register(ServerSmoke::check);
+        ServerPlayConnectionEvents.JOIN.register((connection, sender, server) -> {
+            connection.player.setItemInHand(InteractionHand.MAIN_HAND, Content.DESIGNATOR.getDefaultInstance());
+            System.out.println("INCOMING_SMOKE_JOINED");
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((connection, server) -> server.halt(false));
     }
 
     private static void check(MinecraftServer server) {
@@ -38,6 +45,7 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
             if (WorldRules.read(server.getGameRules()).maxSalvo() != 7) throw new AssertionError("Lost rule");
             if (level.getBlockState(pos).getBlock() != trinitite) throw new AssertionError("Trinitite lost");
             System.out.println("INCOMING_SMOKE_RELOADED");
+            if (Files.exists(Path.of("await-client"))) return;
         } else {
             server.getGameRules().set(WorldRules.SALVO, 7, server);
             if (!level.setBlockAndUpdate(pos, trinitite.defaultBlockState())) throw new AssertionError("Placement");

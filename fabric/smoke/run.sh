@@ -3,7 +3,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scratch=$(mktemp -d)
-trap 'rm -rf -- "$scratch"' EXIT
+cleanup() {
+    if [[ -n ${server_pid:-} ]]; then
+        kill "$server_pid" 2>/dev/null || true
+        wait "$server_pid" || true
+    fi
+    rm -rf -- "$scratch"
+}
+trap cleanup EXIT
 mkdir -p "$scratch/fabric/run" "$scratch/mod/src"
 cp -R src gradle gradlew gradle.properties settings.gradle build.gradle smoke "$scratch/fabric/"
 cp -R ../mod/src/{main,test} "$scratch/mod/src/"
@@ -26,8 +33,28 @@ if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
     timeout 7m ./gradlew runServer --console=plain | tee first.log
     grep -F INCOMING_SMOKE_PLACED first.log
     touch run/verify-reload
-    timeout 5m ./gradlew runServer --console=plain | tee second.log
+    # Separate run directories prevent file locks and keep the client away from the test save.
+    mkdir -p ../client/run
+    cp -R src gradle gradlew gradle.properties settings.gradle build.gradle ../client/
+    python3 - <<'PY' >../client/run/test-port
+import socket
+with socket.socket() as s:
+    s.bind(('127.0.0.1', 0))
+    print(s.getsockname()[1])
+PY
+    port=$(cat ../client/run/test-port)
+    printf 'server-ip=127.0.0.1\nserver-port=%s\nonline-mode=false\nenforce-secure-profile=false\nview-distance=3\nsimulation-distance=3\n' "$port" >run/server.properties
+    touch run/await-client
+    timeout --kill-after=10s 7m ./gradlew runServer --console=plain >second.log 2>&1 &
+    server_pid=$!
+    for _ in {1..120}; do
+        if grep -qF INCOMING_SMOKE_RELOADED second.log; then break; fi
+        kill -0 "$server_pid" 2>/dev/null || break
+        sleep 1
+    done
+    cat second.log
     grep -F INCOMING_SMOKE_RELOADED second.log
+    cd ../client
 else
     echo "Server skipped. Set INCOMING_TEST_EULA=accepted only if you agree to https://aka.ms/MinecraftEULA."
 fi
@@ -37,3 +64,10 @@ timeout --kill-after=10s 4m xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX
     bash -ec 'glxinfo -B && exec ./gradlew runClient --console=plain' | tee client.log
 grep -F INCOMING_SMOKE_TITLE client.log
 grep -F INCOMING_SMOKE_EDITOR client.log
+
+if [[ -n ${server_pid:-} ]]; then
+    grep -F INCOMING_SMOKE_SERVER_CLAMP client.log
+    wait "$server_pid"
+    server_pid=
+    grep -F INCOMING_SMOKE_JOINED ../fabric/second.log
+fi
