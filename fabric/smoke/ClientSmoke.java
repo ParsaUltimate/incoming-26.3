@@ -127,6 +127,8 @@ public final class ClientSmoke implements ClientModInitializer {
                             if (e.getType() == Content.ROCKET && !e.isInvisible()) tracked = true;
                         }
                         if (IncomingClient.limits().maxSpread() == 1 && cloudTicks >= 40) {
+                            if (!PlumeVolume.enabled() || !PlumeVolume.submitted) throw new AssertionError("No volume submission");
+                            System.out.println("INCOMING_SMOKE_VOLUME");
                             System.out.println("INCOMING_SMOKE_CLOUD ticks=" + cloudTicks);
                             if (!tracked || !fired) throw new AssertionError("No client flight");
                             System.out.println("INCOMING_SMOKE_FLIGHT");

@@ -18,6 +18,9 @@ cp -R ../mod/src/{main,test} "$scratch/mod/src/"
 cp ../{LICENSE,SOUND-CREDITS.md} "$scratch/"
 cd "$scratch/fabric"
 cp smoke/ClientSmoke.java src/client/java/ua/zentix/incoming/client/
+# Instrument only the disposable copy. The shipping renderer holds no test state.
+sed -i '/private static RenderType volume;/a\    static volatile boolean submitted;' src/client/java/ua/zentix/incoming/client/PlumeVolume.java
+sed -i '/nodes.submitCustomGeometry(pose, volume, (matrix, buffer) -> {/a\            submitted = true;' src/client/java/ua/zentix/incoming/client/PlumeVolume.java
 cp smoke/{ServerSmoke,SalvoProbe,WeaponsProbe,RangeProbe}.java src/main/java/ua/zentix/incoming/
 python3 - <<'PY'
 import json, pathlib
@@ -90,6 +93,7 @@ if [[ -n ${server_pid:-} ]]; then
     grep -F INCOMING_SMOKE_SERVER_CLAMP client.log
     grep -F INCOMING_SMOKE_FLIGHT client.log
     grep -F INCOMING_SMOKE_CLOUD client.log
+    grep -F INCOMING_SMOKE_VOLUME client.log
     grep -F INCOMING_SMOKE_MAP client.log
     grep -F INCOMING_SMOKE_CAMERA client.log
     wait "$server_pid"

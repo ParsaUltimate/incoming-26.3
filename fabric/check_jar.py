@@ -43,6 +43,8 @@ with ZipFile(sys.argv[1]) as jar:
         definition = json.loads(jar.read(f'assets/incoming/particles/{effect}.json'))
         for sprite in definition['textures']:
             assert jar.read('assets/incoming/textures/particle/' + sprite.split(':')[1] + '.png').startswith(b'\x89PNG')
+    for stage in ("vsh", "fsh"):
+        assert jar.read("assets/incoming/shaders/core/plume." + stage).startswith(b"#version 330")
     sounds = json.loads(jar.read('assets/incoming/sounds.json'))
     for event in sounds.values():
         for entry in event['sounds']:

@@ -27,6 +27,7 @@ public final class IncomingClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         FlightEffects.initialize();
+        PlumeVolume.initialize();
         ClientPlayNetworking.registerGlobalReceiver(ua.zentix.incoming.Survey.Surface.TYPE, (packet, context) -> {
             if (context.client().gui.screen() instanceof TargetMap map) map.receive(packet.point());
         });

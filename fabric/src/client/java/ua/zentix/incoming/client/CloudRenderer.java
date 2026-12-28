@@ -40,6 +40,10 @@ final class CloudRenderer extends EntityRenderer<Strike, CloudRenderer.State> {
     @Override public void submit(State s, PoseStack pose, SubmitNodeCollector nodes, CameraRenderState camera) {
         var cloud = s.shape;
         if (cloud == null || s.opacity <= 0) return;
+        if (PlumeVolume.enabled()) {
+            PlumeVolume.submit(s, pose, nodes, camera);
+            return;
+        }
         pose.pushPose();
         pose.scale(s.scale, s.scale, s.scale);
         float heat = s.heat, opacity = s.opacity;
