@@ -1,4 +1,6 @@
 {
+  "gamerule.incoming.outage_ticks": "Длительность отключения в тактах",
+  "incoming.fabric.unlink": "Снять привязки установок",
   "incoming.fabric.review": "Подтвердите %s кт в точке %s повторным пуском в ту же точку через 3–10 секунд.",
   "incoming.fabric.armed": "Отдан приказ о ядерном ударе, %s кт.",
   "incoming.fabric.alarm": "☢ ЯДЕРНАЯ ТРЕВОГА ☢",

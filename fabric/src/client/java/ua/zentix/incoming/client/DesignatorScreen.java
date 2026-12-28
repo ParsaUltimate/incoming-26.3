@@ -8,6 +8,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import ua.zentix.incoming.Content;
+import ua.zentix.incoming.ClearLinks;
 import ua.zentix.incoming.SetLoadout;
 import ua.zentix.incoming.strike.Loadout;
 
@@ -47,6 +48,12 @@ final class DesignatorScreen extends Screen {
             }
             onClose();
         });
+        if (minecraft.player != null && minecraft.player.getItemInHand(hand).has(Content.LAUNCHERS)) {
+            button(left, top + 172, 200, Component.translatable("incoming.fabric.unlink"), () -> {
+                if (ClientPlayNetworking.canSend(ClearLinks.TYPE)) ClientPlayNetworking.send(new ClearLinks(hand));
+                onClose();
+            });
+        }
         select(selected);
     }
 

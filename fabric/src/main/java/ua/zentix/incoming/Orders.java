@@ -50,6 +50,7 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
                 return;
             }
             Review prior = reviews.remove(p);
+            if (DeviceBlock.assign(p, held, order, point)) return;
             if (order.nuclear()) {
                 if (!op || !rules.get(WorldRules.NUCLEAR)) {
                     p.sendOverlayMessage(Component.translatable(op ? "incoming.nuke.disabled" : "incoming.nuke.ops_only"));

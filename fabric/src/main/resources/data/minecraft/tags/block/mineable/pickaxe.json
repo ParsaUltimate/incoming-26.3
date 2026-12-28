@@ -1,5 +1,8 @@
 {
   "values": [
-    "incoming:trinitite"
+    "incoming:trinitite",
+    "incoming:sam",
+    "incoming:fixed_launcher",
+    "incoming:substation"
   ]
 }

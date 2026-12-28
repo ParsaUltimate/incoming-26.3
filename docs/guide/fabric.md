@@ -24,3 +24,9 @@ For building and the full checklist see [Fabric migration](../FABRIC.md).
 ## World settings
 
 Operators can adjust the designator limits with `/gamerule`. For example, `/gamerule incoming:max_salvo 7` limits a conventional salvo to seven rounds. The defaults are `incoming:max_salvo 30`, `incoming:max_spread 150`, `incoming:max_yield 100` and `incoming:carrier_nukes true`. These settings affect stored selections. They grant no launch permission. The test build does not import NeoForge configuration files.
+
+## Ground systems
+
+* Place your SAM, leave the top clear and right-click with interceptors. It scans every ten ticks out to 128 blocks and ignores its owner's strikes. It does not engage Grad rockets. An empty hand shows status.
+* Right-click your fixed launcher with ammunition to load a single stack, one item per click. It holds at most one Grad pack. Right-click with the designator to link or unlink. A scoped shot with links assigns a mission to nearby loaded launchers. Pulse redstone to launch. The owner must be online in the same dimension and still have launch permission. Only conventional drones, Lancets, cruise missiles and Grad rockets are supported. Sneak and use the designator in the air to open settings and clear all links.
+* Place a substation beside a powered redstone lamp. A nearby impact can darken the local district if the station survives. The scan extends 16 blocks horizontally and six vertically. Power returns after 1,200 ticks by default (`incoming:outage_ticks`) plus scan time. If the station breaks or the lamp unloads, toggle the lamp's power to refresh it.

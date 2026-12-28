@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "BCB",
+    "IPI",
+    "IXI"
+  ],
+  "key": {
+    "B": "minecraft:iron_bars",
+    "C": "minecraft:compass",
+    "I": "minecraft:iron_ingot",
+    "P": "minecraft:clock",
+    "X": "minecraft:iron_block"
+  },
+  "result": {
+    "id": "incoming:sam",
+    "count": 1
+  }
+}

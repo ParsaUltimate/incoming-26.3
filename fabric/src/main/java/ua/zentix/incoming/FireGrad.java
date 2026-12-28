@@ -75,6 +75,7 @@ public record FireGrad() implements CustomPacketPayload {
             player.sendOverlayMessage(Component.translatable("incoming.target_not_found.aim"));
             return;
         }
+        if (DeviceBlock.assign(player, held, choice, point)) return;
         var inventory = player.getInventory();
         int count = choice.count();
         int available = available(inventory);
@@ -84,6 +85,18 @@ public record FireGrad() implements CustomPacketPayload {
             return;
         }
         Vec3 origin = player.getEyePosition().add(0, 2, 0);
+        int delay = launch(level, player, origin, point, choice);
+        if (delay == 0) {
+            player.sendOverlayMessage(Component.translatable("incoming.launch_failed"));
+            return;
+        }
+        if (!player.isCreative()) pay(inventory, count);
+        player.getCooldowns().addCooldown(held, delay);
+        player.sendOverlayMessage(Component.translatable("incoming.salvo.started.rocket", count, choice.spread()));
+    }
+
+    static int launch(ServerLevel level, ServerPlayer player, Vec3 origin, Vec3 point, Loadout choice) {
+        int count = choice.count();
         var rounds = new ArrayList<GradRocket>();
         int delay = 13;
         for (int i = 0; i < count; i++) {
@@ -96,25 +109,22 @@ public record FireGrad() implements CustomPacketPayload {
             }
             Vec3 aim = point.add(dx, 0, dz);
             if (!loaded(level, origin, aim, 12) || !level.isPositionEntityTicking(BlockPos.containing(aim))
-                    || !player.mayInteract(level, BlockPos.containing(aim))) {
-                player.sendOverlayMessage(Component.translatable("incoming.launch_failed"));
-                return;
+                    || !level.getWorldBorder().isWithinBounds(BlockPos.containing(aim))
+                    || player != null && !player.mayInteract(level, BlockPos.containing(aim))) {
+                return 0;
             }
             rounds.add(GradRocket.queued(level, origin, aim, delay));
             delay += level.getRandom().nextIntBetweenInclusive(8, 12);
         }
         for (var round : rounds) {
-            round.setOperatorId(player.getId());
+            if (player != null) round.setOperatorId(player.getId());
             if (!level.addFreshEntity(round)) {
                 rounds.forEach(GradRocket::discard);
-                player.sendOverlayMessage(Component.translatable("incoming.launch_failed"));
-                return;
+                return 0;
             }
         }
-        if (rules.get(WorldRules.WARNINGS)) Strike.warn(level, point, choice);
-        if (!player.isCreative()) pay(inventory, count);
-        player.getCooldowns().addCooldown(held, delay);
-        player.sendOverlayMessage(Component.translatable("incoming.salvo.started.rocket", count, choice.spread()));
+        if (level.getGameRules().get(WorldRules.WARNINGS)) Strike.warn(level, point, choice);
+        return delay;
     }
 
     public static int rounds(ItemStack stack) {

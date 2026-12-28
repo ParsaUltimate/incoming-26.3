@@ -56,8 +56,9 @@ processResources {
         include 'incoming.png', 'META-INF/*.txt', 'assets/incoming/lang/**',
                 'assets/incoming/sounds/**', 'assets/incoming/sounds.json',
                 'assets/incoming/models/weapon/*.obj', 'assets/incoming/textures/**', 'assets/incoming/models/item/**',
-                'assets/incoming/models/block/trinitite.json', 'assets/incoming/blockstates/trinitite.json',
-                'data/incoming/loot_table/blocks/trinitite.json', 'data/incoming/damage_type/**'
+                'assets/incoming/models/block/*.json', 'assets/incoming/blockstates/trinitite.json', 'assets/incoming/blockstates/sam.json',
+                'assets/incoming/blockstates/fixed_launcher.json', 'assets/incoming/blockstates/substation.json',
+                'data/incoming/loot_table/blocks/*.json', 'data/incoming/damage_type/**'
     }
     from('..') { include 'LICENSE', 'SOUND-CREDITS.md' }
 }

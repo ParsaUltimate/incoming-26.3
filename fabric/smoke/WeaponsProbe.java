@@ -19,7 +19,11 @@ final class WeaponsProbe {
     private final Vec3 from = new Vec3(8.5, 214, 0.5);
     private final Vec3 point = new Vec3(8.5, 201, 24.5);
     private final UUID owner = UUID.randomUUID();
-    private int index, tick, launchTick;
+    private int index, tick, launchTick, defenseTicks;
+    private boolean tracked, down;
+    private final BlockPos radar = new BlockPos(8, 201, 0);
+    private final BlockPos station = new BlockPos(5, 205, 4);
+    private final BlockPos lamp = station.east(2);
     private boolean released, flying;
 
     void register() {
@@ -39,6 +43,10 @@ final class WeaponsProbe {
         if (++tick > 1400) throw new AssertionError("Weapons timeout, stage " + index);
         if (index == weapons.size()) return;
         if (!FireGrad.loaded(w, from, point, 32) || !w.isPositionEntityTicking(BlockPos.containing(point))) return;
+        if (defenseTicks < 110) {
+            devices(server, w);
+            return;
+        }
         var kind = weapons.get(index);
         var glass = BlockPos.betweenClosed(new BlockPos(3, 191, 19), new BlockPos(13, 200, 29));
         if (launchTick == 0) {
@@ -87,6 +95,38 @@ final class WeaponsProbe {
         if (++index == weapons.size()) {
             System.out.println("INCOMING_WEAPONS_COMPLETE");
             server.halt(false);
+        }
+    }
+
+    private void devices(MinecraftServer server, net.minecraft.server.level.ServerLevel w) {
+        if (++defenseTicks == 1) {
+            w.setBlockAndUpdate(radar, Content.SAM.defaultBlockState());
+            var sam = (Device) w.getBlockEntity(radar);
+            if (sam == null || !sam.load(Content.INTERCEPTOR.getDefaultInstance())) throw new AssertionError("SAM stock");
+            var order = Loadout.DEFAULT.withWeapon(WeaponType.LOITER);
+            if (Orders.launch(w, from.add(0, 36, 0), point, order, owner, null) == 0) throw new AssertionError("Threat");
+            w.setBlockAndUpdate(station, Content.GRID.defaultBlockState());
+            w.setBlockAndUpdate(lamp.below(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            w.setBlockAndUpdate(lamp, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(
+                    net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, true));
+            server.getGameRules().set(WorldRules.OUTAGE, 60, server);
+            Device.blackout(w, Vec3.atCenterOf(station), 12);
+        }
+        tracked |= !w.getEntities(Content.SAM_SHOT, r -> true).isEmpty();
+        boolean powered = w.getBlockState(station).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED);
+        boolean lit = w.getBlockState(lamp).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT);
+        down |= !powered && !lit;
+        if (defenseTicks == 40) {
+            if (!tracked || !w.getEntities(Content.LOITER, r -> true).isEmpty()
+                    || !w.getEntities(Content.SAM_SHOT, r -> true).isEmpty() || ((Device) w.getBlockEntity(radar)).count() != 0) {
+                throw new AssertionError("Interception failed");
+            }
+            System.out.println("INCOMING_WEAPONS_INTERCEPT spent=1 remaining=0");
+        }
+        if (defenseTicks == 110) {
+            if (!down || !powered || !lit) throw new AssertionError("Power transition failed");
+            System.out.println("INCOMING_WEAPONS_GRID down=true restored=true");
+            for (var pos : List.of(radar, station, lamp, lamp.below())) w.removeBlock(pos, false);
         }
     }
 }

@@ -45,7 +45,10 @@ with ZipFile(sys.argv[1]) as jar:
                 path = 'assets/incoming/sounds/' + sound.split(':')[1] + '.ogg'
                 assert jar.read(path).startswith(b'OggS'), path
     for name in ['strike_designator', 'shahed', 'lancet', 'cruise_missile', 'grad_rockets', 'icbm',
-                 'bunker_buster', 'nuclear_warhead', 'interceptor', 'geiger_counter', 'trinitite']:
+                 'bunker_buster', 'nuclear_warhead', 'interceptor', 'geiger_counter', 'trinitite', 'sam', 'substation', 'fixed_launcher']:
         assert f'assets/incoming/items/{name}.json' in names, name
         assert f'assets/incoming/models/item/{name}.json' in names, name
+    for name in ['trinitite', 'sam', 'substation', 'fixed_launcher']:
+        assert f'assets/incoming/blockstates/{name}.json' in names, name
+        assert f'data/incoming/loot_table/blocks/{name}.json' in names, name
     print(f"Incoming {metadata['version']}, {len(sounds)} sound events, archive checks passed")

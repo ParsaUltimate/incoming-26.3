@@ -85,7 +85,21 @@ public final class Content {
         return Registry.register(BuiltInRegistries.ITEM, key, factory.apply(new Item.Properties().setId(key)));
     }
 
+    static final DeviceBlock SAM = device("sam", DeviceBlock.Radar::new);
+    static final DeviceBlock LAUNCHER = device("fixed_launcher", DeviceBlock.Launcher::new);
+    static final DeviceBlock GRID = device("substation", DeviceBlock.Station::new);
+
+    private static DeviceBlock device(String name, Function<BlockBehaviour.Properties, DeviceBlock> factory) {
+        var key = ResourceKey.create(Registries.BLOCK, id(name));
+        var block = factory.apply(BlockBehaviour.Properties.of().setId(key).mapColor(MapColor.METAL)
+                .strength(4, 12).requiresCorrectToolForDrops().sound(SoundType.METAL).noOcclusion());
+        Registry.register(BuiltInRegistries.BLOCK, key, block);
+        item(name, p -> new BlockItem(block, p.useBlockDescriptionPrefix()));
+        return block;
+    }
+
     static void initialize() {
+        DeviceBlock.initialize();
         var key = ResourceKey.create(Registries.BLOCK, id("trinitite"));
         var glass = Registry.register(BuiltInRegistries.BLOCK, key, new Block(BlockBehaviour.Properties.of()
                 .setId(key).mapColor(MapColor.COLOR_GREEN).strength(1.5f, 6.0f)
@@ -95,7 +109,7 @@ public final class Content {
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, tab, FabricCreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.incoming")).icon(DESIGNATOR::getDefaultInstance).build());
         var entries = List.of(DESIGNATOR, GEIGER_COUNTER, trinitite, SHAHED, LANCET, CRUISE_MISSILE,
-                GRAD_ROCKETS, BUNKER_BUSTER, ICBM, NUCLEAR_WARHEAD, INTERCEPTOR);
+                GRAD_ROCKETS, BUNKER_BUSTER, ICBM, NUCLEAR_WARHEAD, INTERCEPTOR, SAM.asItem(), LAUNCHER.asItem(), GRID.asItem());
         CreativeModeTabEvents.modifyOutputEvent(tab).register(output -> entries.reversed().forEach(output::prepend));
         ModSounds.initialize();
         for (String name : List.of("smoke", "fire", "spark", "flash", "ring", "none")) {

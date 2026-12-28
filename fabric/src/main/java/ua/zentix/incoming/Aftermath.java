@@ -22,6 +22,7 @@ final class Aftermath {
         var center = burst.blockPosition();
         int radius = Math.clamp((int) CraterModel.radius(burst.yieldKt(), CraterModel.Soil.DRY) / 4, 6, 24);
         if (age == 1 && FireGrad.loaded(w, burst.position(), burst.position(), 16)) {
+            Device.blackout(w, burst.position(), 64);
             w.explode(burst, burst.getX(), burst.getY(), burst.getZ(), 7, Strike.damageMode(w));
         }
         for (var player : w.players()) {

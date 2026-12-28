@@ -274,6 +274,7 @@ public final class Strike extends Entity {
             }
         } else {
             float power = getType() == Content.LOITER ? 2 : getType() == Content.DRONE ? 3 : getType() == Content.MISSILE ? 5 : 6;
+            Device.blackout(w, at, 18);
             w.explode(this, at.x, at.y, at.z, power, damageMode(w));
         }
         discard();

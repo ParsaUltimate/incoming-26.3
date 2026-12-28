@@ -22,11 +22,12 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
     private ServerPlayer shooter;
     private BlockPos target;
     private int stage;
+    private BlockPos launcher;
     private long startTick;
     private boolean flew;
 
     private void exercise(MinecraftServer server) {
-        if (shooter == null || stage == 3) return;
+        if (shooter == null || stage == 4) return;
         var world = shooter.level();
         var rockets = world.getEntities(Content.ROCKET, r -> true);
         var inventory = shooter.getInventory();
@@ -52,6 +53,23 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
                 System.out.println("INCOMING_SMOKE_IMPACT ticks=" + (world.getGameTime() - startTick));
                 server.getGameRules().set(WorldRules.NUCLEAR, true, server);
                 server.getGameRules().set(WorldRules.DESTRUCTION, false, server);
+                launcher = shooter.blockPosition().offset(4, 0, 0);
+                world.setBlockAndUpdate(launcher, Content.LAUNCHER.defaultBlockState());
+                var device = (Device) world.getBlockEntity(launcher);
+                device.claim(shooter);
+                var held = shooter.getMainHandItem();
+                device.use(shooter, held);
+                if (!device.load(Content.SHAHED.getDefaultInstance()) || !DeviceBlock.assign(shooter, held,
+                        Loadout.DEFAULT.withWeapon(ua.zentix.incoming.strike.WeaponType.DRONE),
+                        net.minecraft.world.phys.Vec3.atCenterOf(target))) throw new AssertionError("Launcher program");
+                device.use(shooter, held);
+                world.setBlockAndUpdate(launcher.below(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+                stage++;
+            }
+        } else if (stage == 3) {
+            if (!world.getEntities(Content.DRONE, r -> r.airborne()).isEmpty()) {
+                if (((Device) world.getBlockEntity(launcher)).count() != 0) throw new AssertionError("Launcher payment");
+                System.out.println("INCOMING_SMOKE_LAUNCHER linked=true signal=true stock=0");
                 var testOrder = Loadout.DEFAULT.withNuke(new Loadout.Nuke(1, false, true));
                 if (Orders.launch(world, shooter.getEyePosition().add(0, 4, 0),
                         net.minecraft.world.phys.Vec3.atCenterOf(target), testOrder, shooter.getUUID(), shooter) == 0) {
@@ -98,7 +116,7 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
         if (!Loadout.DEFAULT.equals(item.get(Content.LOADOUT))) throw new AssertionError("Default loadout");
         for (String name : new String[]{"strike_designator", "shahed_vanilla", "lancet_vanilla",
                 "grad_rockets", "bunker_buster", "icbm_vanilla", "interceptor_vanilla",
-                "nuclear_warhead", "cruise_missile_vanilla"}) {
+                "nuclear_warhead", "cruise_missile_vanilla", "sam_vanilla", "substation", "fixed_launcher_vanilla"}) {
             if (server.getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, Incoming.id(name))).isEmpty()) {
                 throw new AssertionError("Missing recipe " + name);
             }

@@ -6,21 +6,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT.parent / 'mod/src/main/resources'
 OUTPUT = ROOT / 'src/main/resources'
-# Do not expose devices until their block entities, inventory and redstone work.
-PENDING = {'sam', 'fixed_launcher', 'substation'}
 
 
 def generate():
     for model in sorted((SOURCE / 'assets/incoming/models/item').glob('*.json')):
-        if model.stem not in PENDING:
-            yield 'assets/incoming/items/' + model.name, {
-                'model': {'type': 'minecraft:model', 'model': 'incoming:item/' + model.stem}
-            }
+        yield 'assets/incoming/items/' + model.name, {
+            'model': {'type': 'minecraft:model', 'model': 'incoming:item/' + model.stem}
+        }
     for path in sorted((SOURCE / 'data/incoming/recipe').glob('*.json')):
         recipe = json.loads(path.read_text(encoding='utf8'))
-        result = recipe['result']['id'].removeprefix('incoming:')
-        if result in PENDING:
-            continue
         conditions = recipe.pop('neoforge:conditions', [])
         if conditions:
             if conditions == [{'type': 'neoforge:mod_loaded', 'modid': 'create'}]:
@@ -40,7 +34,7 @@ def generate():
         unlocked = advancement["criteria"]["has_the_recipe"]["conditions"]
         unlocked["recipes"] = unlocked.pop("recipe")
         yield unlock.relative_to(SOURCE).as_posix(), advancement
-    yield 'data/minecraft/tags/block/mineable/pickaxe.json', {'values': ['incoming:trinitite']}
+    yield 'data/minecraft/tags/block/mineable/pickaxe.json', {'values': ['incoming:trinitite', 'incoming:sam', 'incoming:fixed_launcher', 'incoming:substation']}
 
 
 if __name__ == '__main__':
