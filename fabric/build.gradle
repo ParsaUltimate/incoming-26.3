@@ -33,14 +33,14 @@ dependencies {
 def shared = file('../mod/src')
 def pkg = 'ua/zentix/incoming/'
 def models = ['nuclear/model/*.java', 'sound/*.java', 'entity/FlightPhase.java',
-              'strike/ThrustCurve.java', 'strike/Article.java', 'util/Stability.java', 'strike/Loadout.java', 'strike/TargetMode.java',
+              'strike/ThrustCurve.java', 'strike/Article.java', 'guidance/Ballistics.java', 'util/Wind.java', 'util/Stability.java', 'strike/Loadout.java', 'strike/TargetMode.java',
               'net/LodBatchFlow.java', 'grid/Districts.java', 'warhead/BreachModel.java',
               'util/StandardAtmosphere.java', 'util/Visibility.java', 'util/noise/FastNoiseLite.java']
 compileJava.source(fileTree(new File(shared, 'main/java')) {
     models.each { include pkg + it }
 })
 compileTestJava.source(fileTree(new File(shared, 'test/java')) {
-    ['nuclear/model/*Test.java', 'sound/*Test.java', 'grid/DistrictsTest.java',
+    ['nuclear/model/*Test.java', 'sound/*Test.java', 'util/WindTest.java', 'util/AirTest.java', 'guidance/BallisticsTest.java', 'grid/DistrictsTest.java',
      'net/LodBatchFlowTest.java', 'strike/LoadoutTest.java'].each { include pkg + it }
     // These fixtures require the world material registry, client exposure or full weapon specs.
     ['BlastDamage', 'FlashLight', 'FuelFireball', 'FuelPool', 'HobBlast', 'PulseIgnition'].each {
@@ -55,7 +55,7 @@ processResources {
     from(new File(shared, 'main/resources')) {
         include 'incoming.png', 'META-INF/*.txt', 'assets/incoming/lang/**',
                 'assets/incoming/sounds/**', 'assets/incoming/sounds.json',
-                'assets/incoming/textures/**', 'assets/incoming/models/item/**',
+                'assets/incoming/models/weapon/rocket_body*.obj', 'assets/incoming/textures/**', 'assets/incoming/models/item/**',
                 'assets/incoming/models/block/trinitite.json', 'assets/incoming/blockstates/trinitite.json',
                 'data/incoming/loot_table/blocks/trinitite.json', 'data/incoming/damage_type/**'
     }

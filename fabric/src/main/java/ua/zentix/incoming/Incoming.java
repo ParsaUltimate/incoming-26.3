@@ -18,6 +18,8 @@ public final class Incoming implements ModInitializer {
         Content.initialize();
         PayloadTypeRegistry.clientboundPlay().register(LoadoutLimits.TYPE, LoadoutLimits.CODEC);
         WorldRules.initialize();
+        PayloadTypeRegistry.serverboundPlay().register(FireGrad.TYPE, FireGrad.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(FireGrad.TYPE, (packet, context) -> FireGrad.request(context.player()));
         PayloadTypeRegistry.serverboundPlay().register(SetLoadout.TYPE, SetLoadout.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SetLoadout.TYPE, (packet, context) -> {
             var player = context.player();

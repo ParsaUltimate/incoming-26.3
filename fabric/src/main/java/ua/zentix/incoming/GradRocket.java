@@ -1,0 +1,132 @@
+package ua.zentix.incoming;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.guidance.Ballistics;
+import ua.zentix.incoming.registry.ModSounds;
+import ua.zentix.incoming.util.Air;
+import ua.zentix.incoming.util.Wind;
+
+/** One persistent queued or flying Grad round. Vanilla tracking sends location and rotation. */
+public final class GradRocket extends Entity {
+    private static final Ballistics.Drag DRAG = Ballistics.Drag.of(1e-4);
+    private Vec3 origin, target, initial;
+    private int delay, elapsed;
+    private Air weather;
+    private Ballistics.Path path;
+
+    public GradRocket(EntityType<? extends GradRocket> type, Level level) {
+        super(type, level);
+    }
+
+    static GradRocket queued(ServerLevel level, Vec3 origin, Vec3 target, int delay) {
+        GradRocket rocket = new GradRocket(Content.ROCKET, level);
+        rocket.snapTo(origin);
+        rocket.origin = origin;
+        rocket.target = target;
+        rocket.delay = delay;
+        rocket.setInvisible(true);
+        return rocket;
+    }
+
+    // Same dispersion and ground-wind assumptions as RocketEntity.solve in the reference target.
+    static Vec3 launchVelocity(Vec3 from, Vec3 to, Air air, Vec3 spread) {
+        float elevation = Ballistics.elevationFor(from, to, 50, 50);
+        Vec3 v = Ballistics.aim(from, to, elevation, DRAG, Ballistics.Wind.ground(air));
+        Vec3 dir = v.normalize();
+        Vec3 side = new Vec3(-dir.z, 0, dir.x);
+        side = side.lengthSqr() < 1e-9 ? new Vec3(1, 0, 0) : side.normalize();
+        double angle = Math.toRadians(0.4);
+        return dir.add(side.scale(spread.x * angle)).add(side.cross(dir).scale(spread.y * angle))
+                .normalize().scale(v.length() * (1 + spread.z * 0.005));
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!(level() instanceof ServerLevel world)) return;
+        if (origin == null || target == null || !origin.isFinite() || !target.isFinite()
+                || origin.distanceToSqr(target) > 920 * 920 || elapsed < 0 || elapsed >= 800) {
+            discard();
+            return;
+        }
+        if (delay > 0) {
+            delay--;
+            return;
+        }
+        if (initial == null) {
+            weather = Air.of(world);
+            initial = launchVelocity(origin, target, weather,
+                    new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()));
+            setInvisible(false);
+            world.playSound(null, blockPosition(), ModSounds.ROCKET_LAUNCH, SoundSource.PLAYERS, 2, 1);
+        }
+        if (!initial.isFinite() || initial.lengthSqr() > 400 || weather == null) {
+            discard();
+            return;
+        }
+        if (path == null) path = Ballistics.fly(origin, initial, DRAG, Ballistics.Wind.of(weather), target.y - 64, 800);
+        Vec3 next = path.at(++elapsed);
+        Vec3 step = next.subtract(position());
+        if (!next.isFinite() || step.lengthSqr() > 400 || !FireGrad.loaded(world, position(), next, 1)) {
+            discard();
+            return;
+        }
+        setYRot((float) -Math.toDegrees(Math.atan2(step.x, step.z)));
+        setXRot((float) -Math.toDegrees(Math.atan2(step.y, step.horizontalDistance())));
+        var hit = world.clip(new ClipContext(position(), next, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this));
+        if (hit.getType() == HitResult.Type.BLOCK) {
+            Vec3 at = hit.getLocation();
+            // Temporary vanilla impact in loaded terrain. No synchronous ticket acquisition.
+            if (FireGrad.loaded(world, at, at, 12) && world.getWorldBorder().isWithinBounds(BlockPos.containing(at))) {
+                world.explode(this, at.x, at.y, at.z, 2.0f, Level.ExplosionInteraction.TNT);
+            }
+            discard();
+        } else if (elapsed >= path.ticks()) {
+            discard();
+        } else {
+            setPos(next);
+        }
+    }
+
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {}
+    @Override public boolean hurtServer(ServerLevel world, DamageSource source, float amount) { return false; }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput out) {
+        if (origin == null || target == null) return;
+        out.store("origin", Vec3.CODEC, origin);
+        out.store("impact", Vec3.CODEC, target);
+        out.putInt("delay", delay);
+        out.putInt("elapsed", elapsed);
+        if (initial != null && weather != null) {
+            out.store("velocity", Vec3.CODEC, initial);
+            out.putDouble("direction", weather.wind().direction());
+            out.putDouble("wind", weather.wind().speed());
+            out.putDouble("stability", weather.stability());
+        }
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput in) {
+        origin = in.read("origin", Vec3.CODEC).orElse(null);
+        target = in.read("impact", Vec3.CODEC).orElse(null);
+        initial = in.read("velocity", Vec3.CODEC).orElse(null);
+        delay = Math.clamp(in.getIntOr("delay", 0), 0, 1250);
+        elapsed = in.getIntOr("elapsed", 0);
+        weather = new Air(new Wind(in.getDoubleOr("direction", 0), in.getDoubleOr("wind", 0)),
+                in.getDoubleOr("stability", 3), 0.5);
+        path = null;
+    }
+}

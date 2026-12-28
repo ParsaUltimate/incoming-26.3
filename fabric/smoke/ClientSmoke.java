@@ -19,6 +19,9 @@ import ua.zentix.incoming.strike.Loadout;
 public final class ClientSmoke implements ClientModInitializer {
     private int ticks;
     private boolean sent;
+    private int scopeTicks;
+    private boolean tracked;
+    private boolean fired;
     private int titleTicks;
     private int editorTicks;
 
@@ -58,12 +61,34 @@ public final class ClientSmoke implements ClientModInitializer {
                 if (!sent) {
                     sent = true;
                     ClientPlayNetworking.send(new SetLoadout(InteractionHand.MAIN_HAND,
-                            Loadout.DEFAULT.withWeapon(WeaponType.ROCKET).withCount(99)));
+                            Loadout.DEFAULT.withWeapon(WeaponType.ROCKET).withCount(99).withSpread(0)));
                 } else {
                     var result = client.player.getMainHandItem().get(Content.LOADOUT);
                     if (result != null && result.weapon() == WeaponType.ROCKET && result.count() == 7) {
-                        System.out.println("INCOMING_SMOKE_SERVER_CLAMP");
-                        client.stop();
+                        if (client.gui.screen() != null || client.level == null) return;
+                        var player = client.player;
+                        if (++scopeTicks == 1) System.out.println("INCOMING_SMOKE_SERVER_CLAMP");
+                        player.setYRot(0);
+                        player.setXRot(0);
+                        client.options.keyUse.setDown(true);
+                        if (scopeTicks % 100 == 0) System.out.println("Scope " + Scope.active(player)
+                                + " at " + player.position() + " spread " + IncomingClient.limits().maxSpread());
+                        if (scopeTicks == 20 || (!fired && IncomingClient.limits().maxSpread() == 0
+                                && Scope.active(player) && !player.getCooldowns().isOnCooldown(player.getMainHandItem()))) {
+                            if (!Scope.active(player)) throw new AssertionError("Scope did not activate");
+                            fired = IncomingClient.limits().maxSpread() == 0;
+                            net.minecraft.client.KeyMapping.click(client.options.keyAttack.getDefaultKey());
+                            System.out.println("INCOMING_SMOKE_CLICK " + fired);
+                        }
+                        for (var e : client.level.entitiesForRendering()) {
+                            if (e.getType() == Content.ROCKET && !e.isInvisible()) tracked = true;
+                        }
+                        if (IncomingClient.limits().maxSpread() == 1) {
+                            if (!tracked || !fired) throw new AssertionError("No client flight");
+                            System.out.println("INCOMING_SMOKE_FLIGHT");
+                            client.options.keyUse.setDown(false);
+                            client.stop();
+                        }
                     }
                 }
             }

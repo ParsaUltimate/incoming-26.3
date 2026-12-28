@@ -12,6 +12,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
@@ -30,6 +32,10 @@ import static ua.zentix.incoming.Incoming.id;
 public final class Content {
     private Content() {}
     private static final int MAX_LINKS = 16;
+    private static final ResourceKey<EntityType<?>> ROCKET_KEY = ResourceKey.create(Registries.ENTITY_TYPE, id("rocket"));
+    public static final EntityType<GradRocket> ROCKET = Registry.register(BuiltInRegistries.ENTITY_TYPE, ROCKET_KEY,
+            EntityType.Builder.<GradRocket>of(GradRocket::new, MobCategory.MISC).sized(0.5f, 0.5f)
+                    .clientTrackingRange(20).updateInterval(1).fireImmune().noSummon().build(ROCKET_KEY));
 
     public static final DataComponentType<Loadout> LOADOUT = Registry.register(
             BuiltInRegistries.DATA_COMPONENT_TYPE, id("loadout"), DataComponentType.<Loadout>builder()

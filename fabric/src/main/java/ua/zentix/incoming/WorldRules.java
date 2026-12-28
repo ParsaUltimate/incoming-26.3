@@ -12,6 +12,8 @@ import ua.zentix.incoming.strike.Loadout;
 
 /** Vanilla owns world persistence and operator checks. Only the rule definitions are static. */
 final class WorldRules {
+    static final GameRule<Boolean> EVERYONE = GameRuleBuilder.forBoolean(false)
+            .buildAndRegister(Incoming.id("designator_for_everyone"));
     static final GameRule<Integer> SALVO = GameRuleBuilder.forInteger(LoadoutLimits.DEFAULT.maxSalvo())
             .range(1, Loadout.MAX_COUNT).buildAndRegister(Incoming.id("max_salvo"));
     static final GameRule<Integer> SPREAD = GameRuleBuilder.forInteger(LoadoutLimits.DEFAULT.maxSpread())

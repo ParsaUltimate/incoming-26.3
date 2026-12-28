@@ -10,6 +10,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import ua.zentix.incoming.Content;
+import ua.zentix.incoming.FireGrad;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import ua.zentix.incoming.LoadoutLimits;
 import ua.zentix.incoming.SetLoadout;
 import ua.zentix.incoming.strike.Loadout;
@@ -25,6 +27,7 @@ public final class IncomingClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Scope.initialize();
+        EntityRendererRegistry.register(Content.ROCKET, GradRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(LoadoutLimits.TYPE, (packet, context) -> limits = packet);
         ClientPlayConnectionEvents.DISCONNECT.register((connection, client) -> limits = LoadoutLimits.DEFAULT);
         UseItemCallback.EVENT.register((player, level, hand) -> {
@@ -37,6 +40,9 @@ public final class IncomingClient implements ClientModInitializer {
             return InteractionResult.SUCCESS;
         });
         ItemTooltipCallback.EVENT.register((stack, context, flags, lines) -> {
+            if (stack.getItem() == Content.GRAD_ROCKETS) {
+                lines.add(Component.translatable("item.incoming.munition.rounds", FireGrad.rounds(stack), FireGrad.PACK));
+            }
             if (stack.getItem() == Content.DESIGNATOR) {
                 var chosen = stack.getOrDefault(Content.LOADOUT, Loadout.DEFAULT);
                 lines.add(Component.translatable("item.incoming.strike_designator.loadout", chosen.weapon().displayName(),

@@ -3,6 +3,9 @@ package ua.zentix.incoming;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import net.fabricmc.api.DedicatedServerModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.world.InteractionHand;
@@ -16,12 +19,60 @@ import ua.zentix.incoming.strike.Loadout;
 
 /** Loaded only by the isolated smoke harness. */
 public final class ServerSmoke implements DedicatedServerModInitializer {
+    private ServerPlayer shooter;
+    private BlockPos target;
+    private int stage;
+    private long startTick;
+    private boolean flew;
+
+    private void exercise(MinecraftServer server) {
+        if (shooter == null || stage == 3) return;
+        var world = shooter.level();
+        var rockets = world.getEntities(Content.ROCKET, r -> true);
+        var inventory = shooter.getInventory();
+        if (stage == 0 && shooter.getCooldowns().isOnCooldown(shooter.getMainHandItem())) {
+            if (!rockets.isEmpty() || FireGrad.available(inventory) != 80) throw new AssertionError("Unauthorized shot");
+            System.out.println("INCOMING_SMOKE_DENIED");
+            server.getGameRules().set(WorldRules.EVERYONE, true, server);
+            server.getGameRules().set(WorldRules.SPREAD, 0, server);
+            stage++;
+        } else if (stage == 1 && !rockets.isEmpty()) {
+            if (rockets.size() != 7 || FireGrad.available(inventory) != 73) throw new AssertionError("Salvo payment");
+            System.out.println("INCOMING_SMOKE_PAID");
+            startTick = world.getGameTime();
+            stage++;
+        } else if (stage == 2) {
+            flew |= rockets.stream().anyMatch(r -> !r.isInvisible() && r.distanceToSqr(shooter) > 100);
+            if (rockets.isEmpty()) {
+                boolean damaged = false;
+                for (var pos : BlockPos.betweenClosed(target.offset(-4, -3, -3), target.offset(4, 0, 4))) {
+                    damaged |= world.getBlockState(pos).isAir();
+                }
+                if (!flew || !damaged) throw new AssertionError("No flight or impact");
+                System.out.println("INCOMING_SMOKE_IMPACT ticks=" + (world.getGameTime() - startTick));
+                server.getGameRules().set(WorldRules.SPREAD, 1, server);
+                stage++;
+            }
+        }
+    }
+
     @Override
     public void onInitializeServer() {
         ServerLifecycleEvents.SERVER_STARTED.register(ServerSmoke::check);
+        ServerTickEvents.END_SERVER_TICK.register(this::exercise);
         ServerPlayConnectionEvents.JOIN.register((connection, sender, server) -> {
             connection.player.setItemInHand(InteractionHand.MAIN_HAND, Content.DESIGNATOR.getDefaultInstance());
-            System.out.println("INCOMING_SMOKE_JOINED");
+            shooter = connection.player;
+            var world = shooter.level();
+            BlockPos base = new BlockPos(shooter.getBlockX(), 245, shooter.getBlockZ());
+            world.setBlockAndUpdate(base, Blocks.STONE.defaultBlockState());
+            shooter.teleportTo(base.getX() + 0.5, 246, base.getZ() + 0.5);
+            target = base.offset(0, 2, 24);
+            for (var pos : BlockPos.betweenClosed(target.offset(-4, -3, -3), target.offset(4, 0, 4))) {
+                world.setBlockAndUpdate(pos, Blocks.GLASS.defaultBlockState());
+            }
+            shooter.getInventory().setItem(1, new ItemStack(Content.GRAD_ROCKETS, 2));
+            System.out.println("INCOMING_SMOKE_JOINED " + base);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((connection, server) -> server.halt(false));
     }
