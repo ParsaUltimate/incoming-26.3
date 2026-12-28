@@ -16,7 +16,9 @@ public final class Incoming implements ModInitializer {
     @Override
     public void onInitialize() {
         Content.initialize();
+        IncomingCommands.initialize();
         PayloadTypeRegistry.clientboundPlay().register(LoadoutLimits.TYPE, LoadoutLimits.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(Impact.TYPE, Impact.CODEC);
         WorldRules.initialize();
         PayloadTypeRegistry.serverboundPlay().register(ClearLinks.TYPE, ClearLinks.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ClearLinks.TYPE, (packet, context) -> {

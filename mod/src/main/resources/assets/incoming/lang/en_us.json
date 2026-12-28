@@ -1,4 +1,7 @@
 {
+  "gamerule.incoming.blast_fires": "Allow blast ignition",
+  "incoming.fabric.cleared": "Cancelled %s loaded flight or burst events. Block changes remain.",
+  "incoming.fabric.help": "Use a Strike Designator to fire, comma for the map and N for the camera. /incoming clear cancels eligible flights.",
   "gamerule.incoming.outage_ticks": "Outage duration in ticks",
   "incoming.fabric.unlink": "Clear launcher links",
   "incoming.fabric.map": "Select a point · Scroll to zoom · %s blocks per cell",

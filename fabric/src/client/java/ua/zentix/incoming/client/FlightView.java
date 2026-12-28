@@ -54,8 +54,10 @@ final class FlightView {
             toggle = false;
         }
         Entity nearest = null;
+        int trailBudget = 48;
         for (var entity : mc.level.entitiesForRendering()) {
             if (entity.isInvisible()) continue;
+            if (trailBudget > 0 && FlightEffects.trail(mc, entity)) trailBudget--;
             if (entity instanceof Strike strike) {
                 if (strike.getType() == Content.BURST) {
                     if (!mc.options.hideLightningFlash().get() && strike.flightAge() >= 0 && strike.flightAge() < 40) {

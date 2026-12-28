@@ -93,6 +93,14 @@ final class WeaponsProbe {
         launchTick = 0;
         flying = false;
         if (++index == weapons.size()) {
+            var source = server.createCommandSourceStack().withPosition(from);
+            server.getCommands().performPrefixedCommand(source, "incoming salvo shahed 2 0 at 8 201 24");
+            if (w.getEntities(Content.DRONE, r -> true).size() != 2) throw new AssertionError("Command salvo");
+            server.getCommands().performPrefixedCommand(source, "incoming clear");
+            if (!w.getEntities(Content.DRONE, r -> true).isEmpty() || !w.getEntities(Content.BURST, r -> true).isEmpty()) {
+                throw new AssertionError("Command clear");
+            }
+            System.out.println("INCOMING_WEAPONS_COMMANDS queued=2 cleared=true");
             System.out.println("INCOMING_WEAPONS_COMPLETE");
             server.halt(false);
         }

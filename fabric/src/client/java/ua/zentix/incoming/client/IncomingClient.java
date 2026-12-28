@@ -26,6 +26,7 @@ public final class IncomingClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        FlightEffects.initialize();
         Scope.initialize();
         new FlightView().initialize();
         EntityRendererRegistry.register(Content.ROCKET, c -> new GradRenderer<>(c, "rocket"));

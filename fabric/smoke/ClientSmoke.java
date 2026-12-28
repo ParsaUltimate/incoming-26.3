@@ -22,7 +22,7 @@ public final class ClientSmoke implements ClientModInitializer {
     private int scopeTicks;
     private boolean tracked;
     private int cloudTicks;
-    private int mapTicks;
+    private int mapTicks, cameraTicks;
     private boolean testingMap;
     private boolean fired;
     private int titleTicks;
@@ -76,8 +76,27 @@ public final class ClientSmoke implements ClientModInitializer {
                         if (client.gui.screen() instanceof TargetMap) throw new AssertionError("Map declined selection");
                     }
                     if (IncomingClient.limits().maxSpread() == 2) {
-                        System.out.println("INCOMING_SMOKE_MAP");
-                        client.stop();
+                        if (cameraTicks == 0) {
+                            boolean ready = false;
+                            for (var entity : client.level.entitiesForRendering()) {
+                                if (entity instanceof ua.zentix.incoming.Strike shot && shot.getType() == Content.LOITER
+                                        && shot.airborne() && shot.operatorId() == client.player.getId()) ready = true;
+                            }
+                            if (!ready) return;
+                            System.out.println("INCOMING_SMOKE_MAP");
+                        }
+                        if (++cameraTicks == 1 || cameraTicks == 10) {
+                            var key = net.minecraft.client.KeyMapping.get(ua.zentix.incoming.Incoming.CAMERA_KEY);
+                            net.minecraft.client.KeyMapping.click(key.getDefaultKey());
+                        }
+                        if (cameraTicks == 6 && client.getCameraEntity().getType() != Content.LOITER) {
+                            throw new AssertionError("Camera did not follow Lancet");
+                        }
+                        if (cameraTicks == 14) {
+                            if (client.getCameraEntity() != client.player) throw new AssertionError("Camera did not return");
+                            System.out.println("INCOMING_SMOKE_CAMERA");
+                            client.stop();
+                        }
                     }
                     return;
                 }

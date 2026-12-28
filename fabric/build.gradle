@@ -60,5 +60,9 @@ processResources {
                 'assets/incoming/blockstates/fixed_launcher.json', 'assets/incoming/blockstates/substation.json',
                 'data/incoming/loot_table/blocks/*.json', 'data/incoming/damage_type/**'
     }
+    from(new File(shared, 'main/resources/assets/incoming/textures/fx/particle')) {
+        include 'smoke_*.png', 'fire_*.png', 'fireball_*.png', 'spark.png', 'flash.png', 'ring.png'
+        into 'assets/incoming/textures/particle'
+    }
     from('..') { include 'LICENSE', 'SOUND-CREDITS.md' }
 }

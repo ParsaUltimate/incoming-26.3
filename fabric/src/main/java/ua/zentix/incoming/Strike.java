@@ -120,6 +120,10 @@ public final class Strike extends Entity {
         }
     }
 
+    static boolean fires(ServerLevel world) {
+        return world.getGameRules().get(WorldRules.DESTRUCTION) && world.getGameRules().get(WorldRules.FIRES);
+    }
+
     static Level.ExplosionInteraction damageMode(ServerLevel w) {
         return w.getGameRules().get(WorldRules.DESTRUCTION) ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE;
     }
@@ -231,7 +235,7 @@ public final class Strike extends Entity {
         Vec3 dir = Homing.turn(velocity.normalize(), lead.subtract(position()).normalize(), 32);
         Vec3 next = position().add(dir.scale(Math.min(14, distanceTo(enemy))));
         if (next.distanceToSqr(enemy.position()) < 16 || distanceToSqr(enemy) < 16) {
-            sound(w, ModSounds.BLAST_NEAR);
+            Impact.send(w, enemy.position(), 2);
             enemy.discard();
             discard();
         } else moveTo(w, next, true);
@@ -274,8 +278,9 @@ public final class Strike extends Entity {
             }
         } else {
             float power = getType() == Content.LOITER ? 2 : getType() == Content.DRONE ? 3 : getType() == Content.MISSILE ? 5 : 6;
+            Impact.send(w, at, power);
             Device.blackout(w, at, 18);
-            w.explode(this, at.x, at.y, at.z, power, damageMode(w));
+            w.explode(this, at.x, at.y, at.z, power, fires(w), damageMode(w));
         }
         discard();
     }

@@ -9,6 +9,11 @@ OUTPUT = ROOT / 'src/main/resources'
 
 
 def generate():
+    for name, count in [('smoke', 16), ('fire', 8), ('fireball', 48), ('flash', 1), ('spark', 1), ('ring', 1)]:
+        frames = [name] if count == 1 else [f'{name}_{i:02d}' for i in range(count)]
+        for frame in frames:
+            assert (SOURCE / f'assets/incoming/textures/fx/particle/{frame}.png').is_file()
+        yield f'assets/incoming/particles/{name}.json', {'textures': ['incoming:' + frame for frame in frames]}
     for model in sorted((SOURCE / 'assets/incoming/models/item').glob('*.json')):
         yield 'assets/incoming/items/' + model.name, {
             'model': {'type': 'minecraft:model', 'model': 'incoming:item/' + model.stem}

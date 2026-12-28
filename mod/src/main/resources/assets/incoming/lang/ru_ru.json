@@ -1,4 +1,7 @@
 {
+  "gamerule.incoming.blast_fires": "Возгорания от взрывов",
+  "incoming.fabric.cleared": "Отменено загруженных полётов и взрывов: %s. Изменения блоков сохраняются.",
+  "incoming.fabric.help": "Пуск с пульта наведения, запятая открывает карту, N включает камеру. /incoming clear отменяет доступные полёты.",
   "gamerule.incoming.outage_ticks": "Длительность отключения в тактах",
   "incoming.fabric.unlink": "Снять привязки установок",
   "incoming.fabric.map": "Выберите точку · Колесо меняет масштаб · %s бл. на ячейку",

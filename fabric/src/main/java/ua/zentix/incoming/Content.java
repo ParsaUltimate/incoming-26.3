@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -98,6 +99,17 @@ public final class Content {
         return block;
     }
 
+    public static final SimpleParticleType SMOKE = effect("smoke");
+    public static final SimpleParticleType FIRE = effect("fire");
+    public static final SimpleParticleType SPARK = effect("spark");
+    public static final SimpleParticleType FLASH = effect("flash");
+    public static final SimpleParticleType RING = effect("ring");
+    public static final SimpleParticleType FIREBALL = effect("fireball");
+
+    private static SimpleParticleType effect(String name) {
+        return Registry.register(BuiltInRegistries.PARTICLE_TYPE, id(name), FabricParticleTypes.simple(false));
+    }
+
     static void initialize() {
         DeviceBlock.initialize();
         var key = ResourceKey.create(Registries.BLOCK, id("trinitite"));
@@ -112,9 +124,6 @@ public final class Content {
                 GRAD_ROCKETS, BUNKER_BUSTER, ICBM, NUCLEAR_WARHEAD, INTERCEPTOR, SAM.asItem(), LAUNCHER.asItem(), GRID.asItem());
         CreativeModeTabEvents.modifyOutputEvent(tab).register(output -> entries.reversed().forEach(output::prepend));
         ModSounds.initialize();
-        for (String name : List.of("smoke", "fire", "spark", "flash", "ring", "none")) {
-            Registry.register(BuiltInRegistries.PARTICLE_TYPE, id(name), FabricParticleTypes.simple(!name.equals("none")));
-        }
-
+        effect("none");
     }
 }
