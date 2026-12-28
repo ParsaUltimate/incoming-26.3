@@ -12,6 +12,12 @@ import ua.zentix.incoming.strike.Loadout;
 
 /** Vanilla owns world persistence and operator checks. Only the rule definitions are static. */
 final class WorldRules {
+    static final GameRule<Boolean> OPS_ONLY = GameRuleBuilder.forBoolean(true)
+            .buildAndRegister(Incoming.id("nuke_ops_only"));
+    static final GameRule<Integer> KEY_DISTANCE = GameRuleBuilder.forInteger(16).range(2, 128)
+            .buildAndRegister(Incoming.id("second_key_distance"));
+    static final GameRule<Integer> KEY_WINDOW = GameRuleBuilder.forInteger(30).range(5, 300)
+            .buildAndRegister(Incoming.id("second_key_window"));
     static final GameRule<Integer> RAILS = GameRuleBuilder.forInteger(4).range(1, 16)
             .buildAndRegister(Incoming.id("sam_rails"));
     static final GameRule<Integer> RELOAD = GameRuleBuilder.forInteger(8).range(0, 600)

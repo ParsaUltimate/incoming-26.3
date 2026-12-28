@@ -17,13 +17,17 @@ Only operators can launch by default. Use `/gamerule incoming:designator_for_eve
 
 Select Shahed, Lancet, cruise missile or B-2 in the editor and carry one matching munition per shot. Lancet circles for 25 seconds by default. The B-2 releases a penetrating bomb. Press **N** to follow your nearest tracked projectile and again to return. Flights leaving active terrain can disappear without refund. Long-range simulation remains unavailable.
 
-**Nuclear strikes are disabled by default.** In a disposable world, an operator can set `/gamerule incoming:nuclear_enabled true`. Choose ICBM or fit a nuclear warhead to the cruise missile or B-2. The latter two require an extra warhead in survival. Set the yield and burst mode where available. Fire twice at the same point, with 3 to 10 seconds between clicks. Only operators can confirm. This test uses one operator. Turn the rule off after testing. A ground burst can leave a crater and a short-lived hazard. Hold the Geiger counter nearby to hear clicks. The cloud lasts up to two minutes and the flash respects the lightning flash accessibility option. Set `/gamerule incoming:block_damage false` before firing to limit terrain damage. Entities may still be harmed.
+**Nuclear strikes are disabled by default.** In a disposable world, an operator can set `/gamerule incoming:nuclear_enabled true`. Choose ICBM or fit a nuclear warhead to the cruise missile or B-2. The latter two require an extra warhead in survival. Set the yield and burst mode where available. Fire twice at the same point, with 3 to 10 seconds between clicks. By default only operators can confirm. Turn the rule off after testing. A ground burst can leave a crater and a short-lived hazard. Hold the Geiger counter nearby to hear clicks. The cloud lasts up to two minutes and the flash respects the lightning flash accessibility option. Set `/gamerule incoming:block_damage false` before firing to limit terrain damage. Entities may still be harmed.
 
 For building and the full checklist see [Fabric migration](../FABRIC.md).
 
 ## World settings
 
 Operators can adjust the designator limits with `/gamerule`. For example, `/gamerule incoming:max_salvo 7` limits a conventional salvo to seven rounds. The defaults are `incoming:max_salvo 30`, `incoming:max_spread 150`, `incoming:max_yield 100` and `incoming:carrier_nukes true`. These settings affect stored selections. They grant no launch permission. The test build does not import NeoForge configuration files.
+
+## Second key
+
+Only on an isolated server where non-operator testing is intended, enable `incoming:designator_for_everyone` and `incoming:nuclear_enabled`, then set `incoming:nuke_ops_only` to false. A non-operator must review the target twice as above. With other players online, a different living player within 16 blocks must press **period** within 30 seconds. Keep the original designator and settings in hand until confirmation. Changing them cancels the pending order. The server checks payment at confirmation. A sole online player skips the second key. Non-operator orders include at least 90 seconds of warning before the scheduled hit. The two key settings are `incoming:second_key_distance` and `incoming:second_key_window`.
 
 ## Targeting map
 

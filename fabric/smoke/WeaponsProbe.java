@@ -101,6 +101,7 @@ final class WeaponsProbe {
                 throw new AssertionError("Command clear");
             }
             System.out.println("INCOMING_WEAPONS_COMMANDS queued=2 cleared=true");
+            verifyKeys(server, w);
             System.out.println("INCOMING_WEAPONS_COMPLETE");
             server.halt(false);
         }
@@ -161,5 +162,39 @@ final class WeaponsProbe {
             System.out.println("INCOMING_WEAPONS_GRID down=true restored=true");
             for (var pos : List.of(radar, station, lamp, lamp.below())) w.removeBlock(pos, false);
         }
+    }
+
+    private void verifyKeys(MinecraftServer server, net.minecraft.server.level.ServerLevel w) {
+        var owner = net.fabricmc.fabric.api.entity.FakePlayer.get(w,
+                new com.mojang.authlib.GameProfile(UUID.randomUUID(), "OperatorA"));
+        var friend = net.fabricmc.fabric.api.entity.FakePlayer.get(w,
+                new com.mojang.authlib.GameProfile(UUID.randomUUID(), "OperatorB"));
+        owner.snapTo(from);
+        friend.snapTo(from.add(32, 0, 0));
+        var order = Loadout.DEFAULT.withNuke(new Loadout.Nuke(2, true, true));
+        var held = Content.DESIGNATOR.getDefaultInstance();
+        held.set(Content.LOADOUT, order);
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        owner.setItemInHand(hand, held);
+        owner.getInventory().setItem(1, Content.CRUISE_MISSILE.getDefaultInstance());
+        owner.getInventory().setItem(2, Content.NUCLEAR_WARHEAD.getDefaultInstance());
+        var keys = new SecondKey.Queue();
+        server.getGameRules().set(WorldRules.EVERYONE, true, server);
+        server.getGameRules().set(WorldRules.OPS_ONLY, false, server);
+        keys.offer(owner, point, order, hand, List.of(owner, friend));
+        if (keys.confirm(owner) || keys.confirm(friend)) throw new AssertionError("Invalid confirmation");
+        friend.snapTo(from.add(2, 0, 0));
+        held.set(Content.LOADOUT, Loadout.DEFAULT);
+        if (keys.confirm(friend)) throw new AssertionError("Changed order");
+        held.set(Content.LOADOUT, order);
+        keys.offer(owner, point, order, hand, List.of(owner, friend));
+        if (!keys.confirm(friend) || keys.confirm(friend)) throw new AssertionError("Second key not single-use");
+        var shots = w.getEntities(Content.MISSILE, e -> e.isInvisible() && e.yieldKt() == 2 && e.airBurst());
+        if (shots.size() != 1 || shots.getFirst().flightAge() > -1800)
+            throw new AssertionError("Missing warning delay or nuclear order");
+        if (!owner.isCreative() && (!owner.getInventory().getItem(1).isEmpty() || !owner.getInventory().getItem(2).isEmpty()))
+            throw new AssertionError("Missing payment");
+        shots.getFirst().discard();
+        System.out.println("INCOMING_WEAPONS_KEYS self=false distant=false stale=false nearby=true replay=false delay=1800");
     }
 }

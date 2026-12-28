@@ -1,4 +1,7 @@
 {
+  "gamerule.incoming.nuke_ops_only": "Limit nuclear launches to operators",
+  "gamerule.incoming.second_key_distance": "Second key distance in blocks",
+  "gamerule.incoming.second_key_window": "Second key timeout in seconds",
   "gamerule.incoming.sam_rails": "SAM ready rails",
   "gamerule.incoming.sam_reload_seconds": "SAM reload time in seconds",
   "gamerule.incoming.blast_fires": "Allow blast ignition",

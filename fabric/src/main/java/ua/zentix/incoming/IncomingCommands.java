@@ -21,14 +21,14 @@ import ua.zentix.incoming.strike.WeaponType;
 final class IncomingCommands {
     private IncomingCommands() {}
 
-    static void initialize() {
+    static void initialize(SecondKey.Queue keys) {
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> {
             var root = Commands.literal("incoming");
             root.then(Commands.literal("help").executes(ctx -> {
                 ctx.getSource().sendSuccess(() -> Component.translatable("incoming.fabric.help"), false);
                 return 1;
             }));
-            root.then(Commands.literal("clear").executes(ctx -> clear(ctx.getSource())));
+            root.then(Commands.literal("clear").executes(ctx -> clear(ctx.getSource(), keys)));
             root.then(Commands.literal("give").requires(IncomingCommands::operator)
                     .executes(ctx -> give(ctx.getSource(), List.of(ctx.getSource().getPlayerOrException())))
                     .then(Commands.argument("players", EntityArgument.players())
@@ -91,9 +91,11 @@ final class IncomingCommands {
         return 0;
     }
 
-    private static int clear(CommandSourceStack source) {
+    private static int clear(CommandSourceStack source, SecondKey.Queue keys) {
         boolean all = operator(source);
         var player = source.getPlayer();
+        if (all) keys.clear();
+        else if (player != null) keys.cancel(player);
         var remove = new ArrayList<Entity>();
         for (var world : source.getServer().getAllLevels()) {
             for (var e : world.getAllEntities()) {

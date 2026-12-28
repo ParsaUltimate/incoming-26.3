@@ -16,7 +16,9 @@ public final class Incoming implements ModInitializer {
     @Override
     public void onInitialize() {
         Content.initialize();
-        IncomingCommands.initialize();
+        var keys = new SecondKey.Queue();
+        keys.initialize();
+        IncomingCommands.initialize(keys);
         PayloadTypeRegistry.clientboundPlay().register(LoadoutLimits.TYPE, LoadoutLimits.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Impact.TYPE, Impact.CODEC);
         WorldRules.initialize();
@@ -27,7 +29,7 @@ public final class Incoming implements ModInitializer {
             if (p.isAlive() && !p.isSpectator() && stack.getItem() == Content.DESIGNATOR) stack.remove(Content.LAUNCHERS);
         });
         PayloadTypeRegistry.serverboundPlay().register(FireGrad.TYPE, FireGrad.CODEC);
-        Orders.initialize();
+        Orders.initialize(keys);
         PayloadTypeRegistry.serverboundPlay().register(SetLoadout.TYPE, SetLoadout.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SetLoadout.TYPE, (packet, context) -> {
             var player = context.player();

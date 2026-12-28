@@ -17,12 +17,16 @@ import ua.zentix.incoming.Content;
 import ua.zentix.incoming.GradRocket;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.Strike;
+import ua.zentix.incoming.SecondKey;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.sound.Noise;
 
 final class FlightView {
     private final Map<Strike, Engine> engines = new HashMap<>();
+    private final KeyMapping secondKey = KeyMappingHelper.registerKeyMapping(
+            new KeyMapping(SecondKey.KEY, InputConstants.KEY_PERIOD, KeyMapping.Category.MISC));
     private final KeyMapping map = KeyMappingHelper.registerKeyMapping(
             new KeyMapping("key.incoming.map", InputConstants.KEY_COMMA, KeyMapping.Category.MISC));
     private final KeyMapping camera = KeyMappingHelper.registerKeyMapping(
@@ -43,6 +47,9 @@ final class FlightView {
         if (mc.level == null || mc.player == null) {
             riding = null;
             return;
+        }
+        if (secondKey.consumeClick() && mc.gui.screen() == null && ClientPlayNetworking.canSend(SecondKey.TYPE)) {
+            ClientPlayNetworking.send(new SecondKey());
         }
         if (map.consumeClick() && mc.gui.screen() == null && mc.getCameraEntity() == mc.player
                 && mc.player.getMainHandItem().getItem() == Content.DESIGNATOR) mc.gui.setScreen(new TargetMap());

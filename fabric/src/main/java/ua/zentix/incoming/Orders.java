@@ -26,21 +26,21 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
     @Override public Type<Orders> type() { return TYPE; }
 
     private record Review(ServerLevel world, Vec3 point, Loadout order, long tick) {}
-    static void initialize() {
+    static void initialize(SecondKey.Queue keys) {
         var reviews = new java.util.WeakHashMap<ServerPlayer, Review>();
         PayloadTypeRegistry.serverboundPlay().register(TYPE, CODEC);
         PayloadTypeRegistry.serverboundPlay().register(MapShot.TYPE, MapShot.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(MapShot.TYPE, (packet, context) ->
-                request(context.player(), packet.weapon(), packet, reviews));
+                request(context.player(), packet.weapon(), packet, reviews, keys));
         ServerPlayNetworking.registerGlobalReceiver(TYPE, (packet, context) -> {
-            if (packet.weapon != WeaponType.ROCKET) request(context.player(), packet.weapon, null, reviews);
+            if (packet.weapon != WeaponType.ROCKET) request(context.player(), packet.weapon, null, reviews, keys);
         });
         ServerPlayNetworking.registerGlobalReceiver(FireGrad.TYPE, (packet, context) ->
-                request(context.player(), WeaponType.ROCKET, null, reviews));
+                request(context.player(), WeaponType.ROCKET, null, reviews, keys));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> reviews.remove(handler.player));
     }
 
-    private static void request(ServerPlayer p, WeaponType weapon, MapShot map, java.util.Map<ServerPlayer, Review> reviews) {
+    private static void request(ServerPlayer p, WeaponType weapon, MapShot map, java.util.Map<ServerPlayer, Review> reviews, SecondKey.Queue keys) {
         if (!p.isAlive() || p.isSpectator() || map == null && !p.isUsingItem()) return;
         var held = map == null ? p.getItemInHand(p.getUsedItemHand()) : p.getMainHandItem();
         if (held.getItem() != Content.DESIGNATOR || map == null && held != p.getUseItem()
@@ -60,6 +60,7 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
             p.sendOverlayMessage(Component.translatable("incoming.target_not_found.aim"));
             return;
         }
+        keys.cancel(p);
         Review prior = reviews.remove(p);
         if (DeviceBlock.assign(p, held, order, point)) return;
         if (weapon == WeaponType.ROCKET) {
@@ -67,8 +68,8 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
             return;
         }
         if (order.nuclear()) {
-            if (!op || !rules.get(WorldRules.NUCLEAR)) {
-                p.sendOverlayMessage(Component.translatable(op ? "incoming.nuke.disabled" : "incoming.nuke.ops_only"));
+            if ((!op && rules.get(WorldRules.OPS_ONLY)) || !rules.get(WorldRules.NUCLEAR)) {
+                p.sendOverlayMessage(Component.translatable(rules.get(WorldRules.NUCLEAR) ? "incoming.nuke.ops_only" : "incoming.nuke.disabled"));
                 return;
             }
             long now = w.getGameTime();
@@ -80,15 +81,25 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
                 return;
             }
             point = prior.point;
+            if (!op) {
+                keys.offer(p, point, order, map == null ? p.getUsedItemHand() : net.minecraft.world.InteractionHand.MAIN_HAND,
+                        w.getServer().getPlayerList().getPlayers());
+                return;
+            }
         }
+        execute(p, held, order, point, false);
+    }
+
+    static boolean execute(ServerPlayer p, net.minecraft.world.item.ItemStack held, Loadout order, Vec3 point, boolean warning) {
+        var w = p.level();
         var inventory = p.getInventory();
         Item item = ammunition(order.weapon());
         boolean extra = order.nuclear() && order.weapon() != WeaponType.NUKE;
-        if (!p.isCreative() && (shortage(p, item, order.count()) || extra && shortage(p, Content.NUCLEAR_WARHEAD, 1))) return;
-        int wait = launch(w, p.getEyePosition().add(0, 2, 0), point, order, p.getUUID(), p);
+        if (!p.isCreative() && (shortage(p, item, order.count()) || extra && shortage(p, Content.NUCLEAR_WARHEAD, 1))) return false;
+        int wait = launch(w, p.getEyePosition().add(0, 2, 0), point, order, p.getUUID(), p, warning);
         if (wait == 0) {
             p.sendOverlayMessage(Component.translatable("incoming.launch_failed"));
-            return;
+            return false;
         }
         if (!p.isCreative()) {
             consume(inventory, item, order.count());
@@ -97,6 +108,7 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
         p.getCooldowns().addCooldown(held, wait);
         p.sendOverlayMessage(order.nuclear() ? Component.translatable("incoming.fabric.armed", order.nuke().yieldKt())
                 : Component.translatable("incoming.salvo.started." + order.weapon().getSerializedName(), order.count(), order.spread()));
+        return true;
     }
 
     static Item ammunition(WeaponType weapon) {
@@ -130,10 +142,19 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
     }
 
     static int launch(ServerLevel world, Vec3 from, Vec3 point, Loadout order, UUID owner, ServerPlayer actor) {
+        return launch(world, from, point, order, owner, actor, false);
+    }
+
+    private static int launch(ServerLevel world, Vec3 from, Vec3 point, Loadout order, UUID owner,
+                              ServerPlayer actor, boolean warning) {
         if (order.weapon() == WeaponType.ROCKET || !from.isFinite() || !point.isFinite()
                 || from.distanceToSqr(point) > 405 * 405 || (order.nuclear() && !world.getGameRules().get(WorldRules.NUCLEAR))) return 0;
         var rounds = new ArrayList<Strike>();
         int delay = 10;
+        if (warning && order.nuclear()) {
+            int flight = order.weapon() == WeaponType.NUKE ? world.getGameRules().get(WorldRules.FLIGHT) : 0;
+            delay = Math.max(delay, 1800 - flight);
+        }
         var rng = world.getRandom();
         for (int i = 0; i < order.count(); i++) {
             double angle = rng.nextDouble() * Math.PI * 2;
