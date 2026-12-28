@@ -52,6 +52,13 @@ final class SalvoProbe {
                 if (!((Device) world.getBlockEntity(radar)).load(Content.INTERCEPTOR.getDefaultInstance())) {
                     throw new AssertionError("Failed to arm the SAM");
                 }
+                var rack = radar.east(2);
+                world.setBlockAndUpdate(rack, Content.LAUNCHER.defaultBlockState());
+                var magazine = (Device) world.getBlockEntity(rack);
+                var pack = Content.GRAD_ROCKETS.getDefaultInstance();
+                pack.set(Content.ROUNDS, 13);
+                for (int i = 0; i < 9; i++) if (!magazine.load(pack)) throw new AssertionError("Launcher slot " + i);
+                if (magazine.load(pack) || magazine.count() != 117) throw new AssertionError("Launcher stock");
                 var queued = Strike.queue(world, origin, target, ua.zentix.incoming.strike.Loadout.DEFAULT,
                         java.util.UUID.randomUUID(), 700);
                 if (!world.addFreshEntity(queued)) throw new AssertionError("Failed to queue cruise missile");
@@ -65,10 +72,13 @@ final class SalvoProbe {
         }
         if (!seen && rockets.size() == 30) {
             if (!(world.getBlockEntity(radar) instanceof Device device) || device.count() != 1) throw new AssertionError("Lost SAM stock");
+            if (!(world.getBlockEntity(radar.east(2)) instanceof Device magazine) || magazine.count() != 117) {
+                throw new AssertionError("Lost partially used Grad packs");
+            }
             var restored = world.getEntities(Content.MISSILE, e -> e.isInvisible() && e.owner() != null && target.equals(e.aim()));
             if (restored.size() != 1) throw new AssertionError("Lost cruise missile state");
             restored.getFirst().discard();
-            System.out.println("INCOMING_SALVO_DEVICE_RESTORED interceptors=1 cruise=1");
+            System.out.println("INCOMING_SALVO_DEVICE_RESTORED interceptors=1 cruise=1 launcherRounds=117");
             if (visible != 3) throw new AssertionError("Wrong visible round count at reload " + visible);
             seen = true;
             System.out.println("INCOMING_SALVO_RESTORED count=30 visible=3");

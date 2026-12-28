@@ -37,6 +37,8 @@ with ZipFile(sys.argv[1]) as jar:
         assert b'\nf ' in jar.read(f'assets/incoming/models/weapon/{mesh}.obj')
     assert jar.read('assets/incoming/textures/block/weapon/rocket.png').startswith(b'\x89PNG')
     assert not any(path.endswith(('Smoke.class', 'SalvoProbe.class', 'WeaponsProbe.class')) for path in names)
+    assert jar.read('assets/incoming/models/weapon/sam_pack.obj')
+    assert jar.read('assets/incoming/textures/block/weapon/sam.png')
     for effect in ['fire', 'fireball', 'spark', 'flash', 'smoke', 'ring']:
         definition = json.loads(jar.read(f'assets/incoming/particles/{effect}.json'))
         for sprite in definition['textures']:

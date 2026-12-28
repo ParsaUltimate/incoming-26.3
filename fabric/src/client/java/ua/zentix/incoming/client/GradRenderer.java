@@ -27,7 +27,7 @@ final class GradRenderer<T extends Entity> extends EntityRenderer<T, GradRendere
     static final class State extends EntityRenderState {
         float yaw, pitch, age, release;
     }
-    private record Vertex(float[] p, float[] uv, float[] normal, boolean glow) {}
+    record Vertex(float[] p, float[] uv, float[] normal, boolean glow) {}
     private record Mesh(List<Vertex> near, List<Vertex> far) {}
     private final Map<String, Mesh> parts = new HashMap<>();
     private final String kind;
@@ -107,7 +107,10 @@ final class GradRenderer<T extends Entity> extends EntityRenderer<T, GradRendere
     private void draw(String part, State state, PoseStack pose, SubmitNodeCollector nodes) {
         var mesh = parts.get(part);
         var model = state.distanceToCameraSq > 96 * 96 ? mesh.far : mesh.near;
-        int light = state.lightCoords;
+        drawGeometry(pose, nodes, model, kind, state.lightCoords);
+    }
+
+    static void drawGeometry(PoseStack pose, SubmitNodeCollector nodes, List<Vertex> model, String kind, int light) {
         nodes.submitCustomGeometry(pose, RenderTypes.entityCutout(Incoming.id("textures/block/weapon/" + kind + ".png")),
                 (matrix, buffer) -> {
                     for (var v : model) {
@@ -125,7 +128,7 @@ final class GradRenderer<T extends Entity> extends EntityRenderer<T, GradRendere
         return out;
     }
 
-    private static List<Vertex> read(ResourceProvider resources, String name) {
+    static List<Vertex> read(ResourceProvider resources, String name) {
         var positions = new ArrayList<float[]>();
         var normals = new ArrayList<float[]>();
         var uvs = new ArrayList<float[]>();

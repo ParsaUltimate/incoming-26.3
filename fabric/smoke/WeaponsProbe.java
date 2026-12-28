@@ -110,7 +110,16 @@ final class WeaponsProbe {
         if (++defenseTicks == 1) {
             w.setBlockAndUpdate(radar, Content.SAM.defaultBlockState());
             var sam = (Device) w.getBlockEntity(radar);
-            if (sam == null || !sam.load(Content.INTERCEPTOR.getDefaultInstance())) throw new AssertionError("SAM stock");
+            var rest = net.minecraft.world.level.block.entity.HopperBlockEntity.addItem(null, sam,
+                    Content.INTERCEPTOR.getDefaultInstance(), net.minecraft.core.Direction.DOWN);
+            var wrong = net.minecraft.world.level.block.entity.HopperBlockEntity.addItem(null, sam,
+                    Content.SHAHED.getDefaultInstance(), net.minecraft.core.Direction.DOWN);
+            if (!rest.isEmpty() || wrong.isEmpty() || sam.count() != 1 || sam.onRails() != 0) throw new AssertionError("SAM stock");
+            server.getGameRules().set(WorldRules.RELOAD, 0, server);
+            if (sam.canTakeItemThroughFace(0, sam.getItem(0), net.minecraft.core.Direction.DOWN)) {
+                throw new AssertionError("SAM allowed hopper extraction");
+            }
+            System.out.println("INCOMING_WEAPONS_HOPPER loaded=1 wrongRejected=true extraction=false");
             var order = Loadout.DEFAULT.withWeapon(WeaponType.LOITER);
             if (Orders.launch(w, from.add(0, 36, 0), point, order, owner, null) == 0) throw new AssertionError("Threat");
             w.setBlockAndUpdate(station, Content.GRID.defaultBlockState());
@@ -124,12 +133,28 @@ final class WeaponsProbe {
         boolean powered = w.getBlockState(station).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED);
         boolean lit = w.getBlockState(lamp).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT);
         down |= !powered && !lit;
+        if (defenseTicks == 3 && ((Device) w.getBlockEntity(radar)).onRails() != 1) {
+            throw new AssertionError("SAM did not load a rail");
+        }
         if (defenseTicks == 40) {
             if (!tracked || !w.getEntities(Content.LOITER, r -> true).isEmpty()
                     || !w.getEntities(Content.SAM_SHOT, r -> true).isEmpty() || ((Device) w.getBlockEntity(radar)).count() != 0) {
                 throw new AssertionError("Interception failed");
             }
             System.out.println("INCOMING_WEAPONS_INTERCEPT spent=1 remaining=0");
+            var sam = (Device) w.getBlockEntity(radar);
+            server.getGameRules().set(WorldRules.RELOAD, 1, server);
+            server.getGameRules().set(WorldRules.RAILS, 2, server);
+            for (int i = 0; i < 32; i++) if (!sam.load(Content.INTERCEPTOR.getDefaultInstance())) {
+                throw new AssertionError("SAM slot capacity " + i);
+            }
+            if (sam.load(Content.INTERCEPTOR.getDefaultInstance())) throw new AssertionError("Overfilled stock");
+        }
+        if (defenseTicks == 55 || defenseTicks == 65 || defenseTicks == 105) {
+            var sam = (Device) w.getBlockEntity(radar);
+            int expected = defenseTicks == 55 ? 0 : defenseTicks == 65 ? 1 : 2;
+            if (sam.count() != 32 || sam.onRails() != expected) throw new AssertionError("Reload at " + defenseTicks);
+            if (defenseTicks == 105) System.out.println("INCOMING_WEAPONS_RELOAD rails=2 stored=30");
         }
         if (defenseTicks == 110) {
             if (!down || !powered || !lit) throw new AssertionError("Power transition failed");

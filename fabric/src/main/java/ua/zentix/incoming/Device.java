@@ -3,6 +3,15 @@ package ua.zentix.incoming;
 import java.util.Comparator;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
+import net.minecraft.world.Container;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -26,10 +35,12 @@ import ua.zentix.incoming.strike.WeaponType;
 
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.*;
 
-/** One ammunition stack per test device. Owner and mission survive chunk unloads. */
-final class Device extends BlockEntity {
+/** Insertion-only ammunition storage. Owner and mission survive chunk unloads. */
+public final class Device extends BlockEntity implements WorldlyContainer {
     private UUID owner;
-    private ItemStack stock = ItemStack.EMPTY;
+    private final NonNullList<ItemStack> stock;
+    private final int[] slots;
+    private int rails, reload;
     private Vec3 aim;
     private Loadout mission;
     private long ready;
@@ -37,7 +48,14 @@ final class Device extends BlockEntity {
     private int scan;
     private boolean restoring;
 
-    Device(BlockEntityType<?> type, BlockPos pos, BlockState state) { super(type, pos, state); }
+    Device(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
+        int size = state.getBlock() == Content.SAM ? 2 : state.getBlock() == Content.LAUNCHER ? 9 : 0;
+        stock = NonNullList.withSize(size, ItemStack.EMPTY);
+        slots = java.util.stream.IntStream.range(0, size).toArray();
+    }
+
+    public static BlockEntityType<Device> radarType() { return Content.SAM.deviceType(); }
 
     void claim(ServerPlayer player) { owner = player.getUUID(); setChanged(); }
     private boolean authorized(ServerPlayer player) {
@@ -56,22 +74,76 @@ final class Device extends BlockEntity {
         return true;
     }
 
-    int count() {
-        return stock.getItem() == Content.GRAD_ROCKETS ? FireGrad.rounds(stock) * stock.getCount() : stock.getCount();
+    @Override public int getContainerSize() { return stock.size(); }
+    @Override public boolean isEmpty() { return stock.stream().allMatch(ItemStack::isEmpty); }
+    @Override public ItemStack getItem(int slot) { return stock.get(slot); }
+    @Override public ItemStack removeItem(int slot, int amount) {
+        var removed = ContainerHelper.removeItem(stock, slot, amount);
+        if (!removed.isEmpty()) setChanged();
+        return removed;
+    }
+    @Override public ItemStack removeItemNoUpdate(int slot) { return ContainerHelper.takeItem(stock, slot); }
+    @Override public void setItem(int slot, ItemStack value) {
+        stock.set(slot, value);
+        setChanged();
+    }
+    @Override public void clearContent() { stock.clear(); setChanged(); }
+    @Override public boolean stillValid(Player p) { return Container.stillValidBlockEntity(this, p); }
+    @Override public int[] getSlotsForFace(Direction side) { return slots; }
+    @Override public boolean canTakeItemThroughFace(int slot, ItemStack value, Direction side) { return false; }
+    @Override public boolean canPlaceItemThroughFace(int slot, ItemStack value, Direction side) {
+        return canPlaceItem(slot, value);
+    }
+    @Override public boolean canPlaceItem(int slot, ItemStack stack) {
+        if (slot < 0 || slot >= stock.size() || stack.isEmpty()) return false;
+        var item = stack.getItem();
+        if (getBlockState().getBlock() == Content.SAM) return item == Content.INTERCEPTOR;
+        // Each Grad pack has its own rounds component after a partial salvo.
+        if (item == Content.GRAD_ROCKETS) return stock.get(slot).isEmpty() && stack.getCount() == 1;
+        return item == Content.SHAHED || item == Content.LANCET || item == Content.CRUISE_MISSILE;
+    }
+
+    int count() { return rails + available(null); }
+    int onRails() { return rails; }
+
+    private int available(Item requested) {
+        int n = 0;
+        for (var stack : stock) {
+            if (stack.isEmpty() || requested != null && stack.getItem() != requested) continue;
+            n += stack.getItem() == Content.GRAD_ROCKETS ? FireGrad.rounds(stack) : stack.getCount();
+        }
+        return n;
+    }
+
+    private void spend(Item item, int amount) {
+        for (int i = 0; i < stock.size() && amount > 0; i++) {
+            var stack = stock.get(i);
+            if (stack.getItem() != item) continue;
+            if (item == Content.GRAD_ROCKETS) {
+                int n = FireGrad.rounds(stack);
+                if (n > amount) stack.set(Content.ROUNDS, n - amount);
+                else stock.set(i, ItemStack.EMPTY);
+                amount -= n;
+            } else {
+                amount -= stack.split(amount).getCount();
+            }
+        }
+        setChanged();
     }
 
     boolean load(ItemStack held) {
-        var item = held.getItem();
-        if (getBlockState().getBlock() == Content.SAM) {
-            if (item != Content.INTERCEPTOR) return false;
-        } else if (item != Content.SHAHED && item != Content.LANCET && item != Content.CRUISE_MISSILE
-                && item != Content.GRAD_ROCKETS) return false;
         if (held.isEmpty()) return false;
-        if (stock.isEmpty()) stock = held.copyWithCount(1);
-        else if (item != Content.GRAD_ROCKETS && stock.getItem() == item && stock.getCount() < stock.getMaxStackSize()) stock.grow(1);
-        else return false;
-        setChanged();
-        return true;
+        var single = held.copyWithCount(1);
+        for (int i = 0; i < stock.size(); i++) {
+            if (!canPlaceItem(i, single)) continue;
+            var current = stock.get(i);
+            if (current.isEmpty()) stock.set(i, single);
+            else if (ItemStack.isSameItemSameComponents(current, single) && current.getCount() < current.getMaxStackSize()) current.grow(1);
+            else continue;
+            setChanged();
+            return true;
+        }
+        return false;
     }
 
     void use(ServerPlayer p, ItemStack held) {
@@ -86,16 +158,18 @@ final class Device extends BlockEntity {
             return;
         }
         if (load(held)) held.consume(1, p);
-        if (sam) p.sendOverlayMessage(Component.translatable("incoming.sam.scope", Math.min(1, count()), Math.max(0, count() - 1), contacts));
+        if (sam) p.sendOverlayMessage(Component.translatable("incoming.sam.scope", rails, available(Content.INTERCEPTOR), contacts));
         else if (mission == null) p.sendOverlayMessage(Component.translatable("incoming.fixed_launcher.no_mission", count()));
         else p.sendOverlayMessage(Component.translatable("incoming.fixed_launcher.status", mission.weapon().displayName(),
                     mission.count(), (int) aim.x, (int) aim.z, mission.spread(), count()));
     }
 
     @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        if (getLevel() instanceof ServerLevel w && !stock.isEmpty()) {
-            Block.popResource(w, getBlockPos(), stock);
-            stock = ItemStack.EMPTY;
+        if (getLevel() instanceof ServerLevel w) {
+            for (var stack : stock) if (!stack.isEmpty()) Block.popResource(w, getBlockPos(), stack);
+            if (rails > 0) Block.popResource(w, getBlockPos(), new ItemStack(Content.INTERCEPTOR, rails));
+            rails = 0;
+            stock.clear();
         }
         super.preRemoveSideEffects(pos, state);
     }
@@ -110,20 +184,29 @@ final class Device extends BlockEntity {
             w.setBlockAndUpdate(pos, state.setValue(TRIGGERED, signal));
             if (signal && owner != null && w.getPlayerByUUID(owner) instanceof ServerPlayer p
                     && authorized(p) && p.mayInteract(w, pos)) fire(w, p);
-        } else if (!stock.isEmpty() && (w.getGameTime() + pos.asLong()) % 10 == 0) sweep(w);
+        } else {
+            if (rails < w.getGameRules().get(WorldRules.RAILS) && available(Content.INTERCEPTOR) > 0) {
+                if (++reload >= w.getGameRules().get(WorldRules.RELOAD) * 20) {
+                    spend(Content.INTERCEPTOR, 1);
+                    rails++;
+                    reload = 0;
+                }
+                setChanged();
+            } else reload = 0;
+            if ((w.getGameTime() + pos.asLong()) % 10 == 0) sweep(w);
+        }
     }
 
     private void fire(ServerLevel w, ServerPlayer p) {
         if (mission == null || aim == null || !aim.isFinite() || mission.nuclear() || mission.weapon() == WeaponType.BUNKER
                 || ready > w.getGameTime() || !mission.equals(WorldRules.read(w.getGameRules()).clamp(mission))
-                || stock.getItem() != Orders.ammunition(mission.weapon()) || count() < mission.count()) return;
+                || available(Orders.ammunition(mission.weapon())) < mission.count()) return;
         Vec3 origin = Vec3.atCenterOf(getBlockPos()).add(0, 2, 0);
         if (origin.distanceToSqr(aim) > 405 * 405 || !w.getBlockState(getBlockPos().above()).isAir()) return;
         boolean grad = mission.weapon() == WeaponType.ROCKET;
         int delay = grad ? FireGrad.launch(w, p, origin, aim, mission) : Orders.launch(w, origin, aim, mission, owner, p);
         if (delay == 0) return;
-        if (grad && count() > mission.count()) stock.set(Content.ROUNDS, count() - mission.count());
-        else stock.shrink(mission.count());
+        spend(Orders.ammunition(mission.weapon()), mission.count());
         ready = w.getGameTime() + delay;
         setChanged();
     }
@@ -131,17 +214,28 @@ final class Device extends BlockEntity {
     private void sweep(ServerLevel w) {
         var pos = getBlockPos();
         Vec3 from = Vec3.atCenterOf(pos).add(0, 1.5, 0);
-        var targets = w.getEntitiesOfClass(Strike.class, new AABB(pos).inflate(128),
-                s -> s.airborne() && s.getType() != Content.SAM_SHOT && s.distanceToSqr(from) <= 128 * 128
-                        && (owner == null || !owner.equals(s.owner())));
+        var targets = w.getEntitiesOfClass(Strike.class, new AABB(pos).inflate(128), s -> detectable(w, from, s));
         contacts = targets.size();
-        if (targets.isEmpty() || ready > w.getGameTime() || !w.getBlockState(pos.above()).isAir()
+        if (rails == 0 || targets.isEmpty() || !w.getBlockState(pos.above()).isAir()
                 || !w.getBlockState(pos.above(2)).isAir()) return;
-        var hostile = targets.stream().min(Comparator.comparingDouble(s -> s.distanceToSqr(from))).orElseThrow();
-        if (!w.addFreshEntity(Strike.intercept(w, from, hostile, owner))) return;
-        stock.shrink(1);
-        ready = w.getGameTime() + 40;
+        var hostile = targets.stream().filter(s -> s.getType() != Content.BALLISTIC && s.getType() != Content.BOMB)
+                .min(Comparator.comparingDouble(s -> s.distanceToSqr(from))).orElse(null);
+        if (hostile == null || !w.addFreshEntity(Strike.intercept(w, from, hostile, owner))) return;
+        rails--;
         setChanged();
+    }
+
+    private boolean detectable(ServerLevel w, Vec3 from, Strike s) {
+        if (!s.airborne() || s.getType() == Content.SAM_SHOT || owner != null && owner.equals(s.owner())) return false;
+        if (owner != null && s.owner() != null && w.getPlayerByUUID(owner) instanceof ServerPlayer operator
+                && w.getPlayerByUUID(s.owner()) instanceof ServerPlayer shooter && operator.isAlliedTo(shooter)) return false;
+        var type = s.getType();
+        double signature = type == Content.MISSILE ? 0.7 : type == Content.LOITER ? 0.5 :
+                type == Content.BOMBER ? 0.15 : type == Content.BOMB ? 0.1 : 1;
+        double range = 128 * signature;
+        if (s.distanceToSqr(from) > range * range || !FireGrad.loaded(w, from, s.position(), 1)) return false;
+        return w.clip(new ClipContext(from, s.position(), ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, s)).getType() == HitResult.Type.MISS;
     }
 
     static void blackout(ServerLevel w, Vec3 at, int radius) {
@@ -193,7 +287,9 @@ final class Device extends BlockEntity {
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
         if (owner != null) out.store("owner", UUIDUtil.CODEC, owner);
-        out.store("stock", ItemStack.OPTIONAL_CODEC, stock);
+        ContainerHelper.saveAllItems(out, stock);
+        out.putInt("rails", rails);
+        out.putInt("reload", reload);
         if (mission != null && aim != null) {
             out.store("mission", Loadout.CODEC, mission);
             out.store("target", Vec3.CODEC, aim);
@@ -204,7 +300,10 @@ final class Device extends BlockEntity {
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
         owner = in.read("owner", UUIDUtil.CODEC).orElse(null);
-        stock = in.read("stock", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(in, stock);
+        if (isEmpty() && !stock.isEmpty()) in.read("stock", ItemStack.OPTIONAL_CODEC).ifPresent(item -> stock.set(0, item));
+        rails = Math.clamp(in.getIntOr("rails", 0), 0, 16);
+        reload = Math.clamp(in.getIntOr("reload", 0), 0, 12000);
         aim = in.read("target", Vec3.CODEC).orElse(null);
         mission = aim == null ? null : in.read("mission", Loadout.CODEC).orElse(null);
         ready = in.getLongOr("ready", 0);

@@ -1,4 +1,6 @@
 {
+  "gamerule.incoming.sam_rails": "Направляющие ЗРК",
+  "gamerule.incoming.sam_reload_seconds": "Перезарядка ЗРК в секундах",
   "gamerule.incoming.blast_fires": "Возгорания от взрывов",
   "incoming.fabric.cleared": "Отменено загруженных полётов и взрывов: %s. Изменения блоков сохраняются.",
   "incoming.fabric.help": "Пуск с пульта наведения, запятая открывает карту, N включает камеру. /incoming clear отменяет доступные полёты.",

@@ -1,4 +1,6 @@
 {
+  "gamerule.incoming.sam_rails": "SAM ready rails",
+  "gamerule.incoming.sam_reload_seconds": "SAM reload time in seconds",
   "gamerule.incoming.blast_fires": "Allow blast ignition",
   "incoming.fabric.cleared": "Cancelled %s loaded flight or burst events. Block changes remain.",
   "incoming.fabric.help": "Use a Strike Designator to fire, comma for the map and N for the camera. /incoming clear cancels eligible flights.",

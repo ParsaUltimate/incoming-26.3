@@ -33,6 +33,7 @@ abstract class DeviceBlock extends Block implements EntityBlock {
     private BlockEntityType<Device> type;
 
     DeviceBlock(Properties props) { super(props); }
+    BlockEntityType<Device> deviceType() { return type; }
 
     static final class Launcher extends DeviceBlock {
         Launcher(Properties p) { super(p); registerDefaultState(defaultBlockState().setValue(TRIGGERED, false)); }

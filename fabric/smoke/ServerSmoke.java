@@ -117,6 +117,8 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
             for (var pos : BlockPos.betweenClosed(target.offset(-4, -3, -3), target.offset(4, 0, 4))) {
                 world.setBlockAndUpdate(pos, Blocks.GLASS.defaultBlockState());
             }
+            world.setBlockAndUpdate(base.offset(5, 1, 12), Content.SAM.defaultBlockState());
+            world.setBlockAndUpdate(base.offset(-5, 1, 12), Content.GRID.defaultBlockState());
             shooter.getInventory().setItem(1, new ItemStack(Content.GRAD_ROCKETS, 2));
             System.out.println("INCOMING_SMOKE_JOINED " + base);
         });
