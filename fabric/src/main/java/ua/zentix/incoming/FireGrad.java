@@ -95,7 +95,8 @@ public record FireGrad() implements CustomPacketPayload {
                 dx = dz = 0;
             }
             Vec3 aim = point.add(dx, 0, dz);
-            if (!loaded(level, origin, aim, 12) || !player.mayInteract(level, BlockPos.containing(aim))) {
+            if (!loaded(level, origin, aim, 12) || !level.isPositionEntityTicking(BlockPos.containing(aim))
+                    || !player.mayInteract(level, BlockPos.containing(aim))) {
                 player.sendOverlayMessage(Component.translatable("incoming.launch_failed"));
                 return;
             }

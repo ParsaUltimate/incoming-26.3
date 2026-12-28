@@ -79,7 +79,8 @@ public final class GradRocket extends Entity {
         if (path == null) path = Ballistics.fly(origin, initial, DRAG, Ballistics.Wind.of(weather), target.y - 64, 800);
         Vec3 next = path.at(++elapsed);
         Vec3 step = next.subtract(position());
-        if (!next.isFinite() || step.lengthSqr() > 400 || !FireGrad.loaded(world, position(), next, 1)) {
+        if (!next.isFinite() || step.lengthSqr() > 400 || !FireGrad.loaded(world, position(), next, 1)
+                || !world.isPositionEntityTicking(BlockPos.containing(next))) {
             discard();
             return;
         }
@@ -123,6 +124,7 @@ public final class GradRocket extends Entity {
         origin = in.read("origin", Vec3.CODEC).orElse(null);
         target = in.read("impact", Vec3.CODEC).orElse(null);
         initial = in.read("velocity", Vec3.CODEC).orElse(null);
+        setInvisible(initial == null);
         delay = Math.clamp(in.getIntOr("delay", 0), 0, 1250);
         elapsed = in.getIntOr("elapsed", 0);
         weather = new Air(new Wind(in.getDoubleOr("direction", 0), in.getDoubleOr("wind", 0)),

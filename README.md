@@ -2,7 +2,7 @@
 
 > **Fabric 26.3 development branch** · [Test installation and controls](docs/guide/fabric.md) · [Port status and verification](docs/FABRIC.md)
 >
-> This build supports testing the Strike Designator settings, items and crafting. It cannot launch strikes. Use a fresh instance and a disposable world. The feature list below describes the original NeoForge edition.
+> Test the Strike Designator, recipes and experimental Grad salvos in loaded terrain. Other strikes are unavailable. Use a fresh instance and a disposable world. The feature list below describes the original NeoForge edition.
 
 ![Incoming: a nuclear fireball rising over the horizon at night](docs/media/banner.jpg)
 

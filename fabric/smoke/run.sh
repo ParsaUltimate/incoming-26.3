@@ -18,7 +18,7 @@ cp -R ../mod/src/{main,test} "$scratch/mod/src/"
 cp ../{LICENSE,SOUND-CREDITS.md} "$scratch/"
 cd "$scratch/fabric"
 cp smoke/ClientSmoke.java src/client/java/ua/zentix/incoming/client/
-cp smoke/ServerSmoke.java src/main/java/ua/zentix/incoming/
+cp smoke/{ServerSmoke,SalvoProbe}.java src/main/java/ua/zentix/incoming/
 python3 - <<'PY'
 import json, pathlib
 path = pathlib.Path('src/main/resources/fabric.mod.json')
@@ -31,6 +31,17 @@ touch run/incoming-smoke-only
 if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
     echo 'eula=true' >run/eula.txt
     printf 'server-ip=127.0.0.1\nserver-port=0\nview-distance=3\nsimulation-distance=3\n' >run/server.properties
+    if [[ ${1:-} == --salvo ]]; then
+        touch run/salvo-only
+        echo 'pause-when-empty-seconds=-1' >>run/server.properties
+        timeout 7m ./gradlew runServer --console=plain | tee first.log
+        grep -F INCOMING_SALVO_SAVED first.log
+        touch run/verify-reload
+        timeout 7m ./gradlew runServer --console=plain | tee second.log
+        grep -F INCOMING_SALVO_RESTORED second.log
+        grep -F INCOMING_SALVO_CLEARED second.log
+        exit 0
+    fi
     timeout 7m ./gradlew runServer --console=plain | tee first.log
     grep -F INCOMING_SMOKE_PLACED first.log
     touch run/verify-reload
@@ -57,6 +68,7 @@ PY
     grep -F INCOMING_SMOKE_RELOADED second.log
     cd ../client
 else
+    if [[ ${1:-} == --salvo ]]; then echo "Salvo test requires EULA acceptance"; exit 1; fi
     echo "Server skipped. Set INCOMING_TEST_EULA=accepted only if you agree to https://aka.ms/MinecraftEULA."
 fi
 echo 'onboardAccessibility:false' >run/options.txt

@@ -58,6 +58,10 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
 
     @Override
     public void onInitializeServer() {
+        if (Files.exists(Path.of("incoming-smoke-only")) && Files.exists(Path.of("salvo-only"))) {
+            new SalvoProbe().register();
+            return;
+        }
         ServerLifecycleEvents.SERVER_STARTED.register(ServerSmoke::check);
         ServerTickEvents.END_SERVER_TICK.register(this::exercise);
         ServerPlayConnectionEvents.JOIN.register((connection, sender, server) -> {
