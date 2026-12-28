@@ -9,7 +9,7 @@ Use a JDK 25 installation. From the repository root, enter `fabric/`. Run the fo
 ```sh
 python3 resources.py --check
 ./gradlew clean build
-python3 check_jar.py build/libs/incoming-3.13.0-fabric.1-dev.jar
+python3 check_jar.py build/libs/incoming-3.13.0-fabric.2-dev.jar
 ./gradlew runClient
 ./gradlew runServer
 ```
@@ -22,36 +22,42 @@ The [26.3 migration notes](https://fabricmc.net/2026/09/15/263.html) give releas
 
 The fork baseline is 367ea798. Its 547 production Java files contain 131,592 lines. 125 files reference NeoForge. Keep the original `mod/` build, assets, 1.21.1 tests and scenarios as the reference until parity. Use `fabric/` for 26.3. The existing NeoForge job cannot validate Fabric. The new workflow builds and inspects a separate artifact. Neither target is a dependency of the other.
 
-* The Fabric main entrypoint registers vanilla resources and three play channels. Only the client entrypoint links screens, mouse, HUD, sound playback and camera code. Three client mixins cover zoom, scrolling and the attack binding. The old access transformer, NeoForge metadata and legacy mixin config stay out of the JAR.
-* Common Java sources are compiled directly from the shared tree where the API permits it. The Fabric weapon table currently carries the subset required for loadout editing and the sound curve. Reconcile it with the full table before enabling the remaining weapons. Stable weapon IDs and menu order are separate.
+* The Fabric main entrypoint registers vanilla resources and four play channels. Only the client entrypoint links screens, mouse, HUD, sound playback and camera code. Three client mixins cover zoom, scrolling and the attack binding. The old access transformer, NeoForge metadata and legacy mixin config stay out of the JAR.
+* Common Java sources are compiled directly from the shared tree where the API permits it. The Fabric weapon table currently carries the subset required for loadout editing and the sound curve. Reconcile the flight constants with the full table before release. Stable weapon IDs and menu order are separate.
 * The designator uses the existing loadout codec, hand encoding, Grad burst selection and single nuclear round rule. The receiver checks the actual held item and living, non-spectator sender. World limits are native game rules. Clients receive limits at join and on change. Grad checks the game-master permission or an explicit world opt-in. This narrower default avoids enabling destructive actions for every player while protections are incomplete. There is no negotiated version handshake. Do not mix builds.
 * Target readout is a client-only 400-block ray with block occlusion and entity selection. The wheel hook runs at hotbar selection after SDL dispatch. The first-person FOV hook uses the default 4× zoom. The editor uses native widgets and no text fields. Far terrain, movement compensation for other cameras and full targeting remain open.
-* `resources.py` generates modern item definitions and converts vanilla crafting fallbacks and their advancements. Keep the original Create recipes in the reference tree. Restoring Create recipes requires conditions on both recipes and unlocks. The pack retains sound recordings, textures, translations, notices and licenses. The Grad renderer reads both original OBJ detail levels during resource reload and submits textured quads through the 26.3 extraction pipeline. Other meshes and shaders remain in the reference tree.
+* `resources.py` generates modern item definitions and converts vanilla crafting fallbacks and their advancements. Keep the original Create recipes in the reference tree. Restoring Create recipes requires conditions on both recipes and unlocks. The pack retains sound recordings, textures, translations, notices and licenses. The flight renderer reads the original OBJ meshes during resource reload and submits textured quads through the 26.3 extraction pipeline. The reference shader pipeline is still pending.
 * GPL-3.0-only applies to Incoming. See [LICENSE](../LICENSE), [sound credits](../SOUND-CREDITS.md) and the original [asset notices](../mod/src/main/resources/META-INF/ASSET-NOTICES.txt). Preserve third-party notices in packaged builds.
 
 ## Experimental Grad path
 
-The scoped attack binding sends an empty `incoming:fire_grad` request. The server checks the used stack, permission, cooldown, limits, inventory and line of sight. It derives the aim point from the player's current view. This reduced protocol omits the original map, aircraft, waypoints and launch-origin fields. The original `incoming:fire` channel is still pending.
+The scoped attack binding sends an empty `incoming:fire_grad` request. The server checks the used stack, permission, cooldown, limits, inventory and line of sight. It derives the aim point from the player's current view. This reduced protocol omits the original map, aircraft, waypoints and launch-origin fields. The separate `incoming:fire` request carries a weapon ID to reject stale selections for the other weapons.
 
 A salvo queues one persistent `incoming:rocket` per round. Each launch uses the shared Ballistics, Wind and atmospheric models. The queued delay, origin, aim point, starting velocity, elapsed ticks and wind state survive save and reload. The server sends vanilla entity updates. The renderer uses the original spin, textured meshes and emissive nozzle. The launch sound uses the original event with vanilla attenuation.
 
 The temporary launcher is two blocks above eye level. Launch requires loaded terrain between player and dispersed target including a margin. The active area can be smaller than the 400-block sight. Rockets discard at the edge of entity ticking or when the path ends. No tickets, virtual travel, refunds on exit, direct entity hits or original staged blast yet. Block and fluid contact use a temporary strength-2 vanilla TNT-style explosion. This can damage the world. Only use disposable worlds.
+
+## Additional flight paths
+
+`INCOMING_TEST_EULA=accepted ./smoke/run.sh --weapons` tests five more server orders in an isolated forced range. The fixture shortens Lancet orbit to two seconds and ICBM flight to 200 ticks. It requires flight, target damage, bomb release, rejection while nuclear weapons are off, and trinitite after enabling them. Orders enter at the server launch function. This does not test every input, inventory or permission path.
+
+The flight entities persist intent, timing and movement in vanilla saves. The default ICBM takes 1,800 ticks. The guided weapons and B-2 use simplified paths inside active chunks. Nuclear confirmation uses two clicks by one operator. A local event persists for 2,400 active ticks, checks at most 128 crater cells per tick, caps radius at 24 blocks and applies temporary weakness near exposed ground bursts. Air bursts move up 24 blocks. These scaled effects keep early tests bounded. The client samples the shared cloud model and submits a torus, dome, stem and dust with evolving heat and opacity. It has no volumetric integration or reference post-processing. The camera follows a tracked entity launched by the local player in this session.
 
 ## Feature checklist
 
 | Area | Implemented in the Fabric target | Work remaining before acceptance |
 | --- | --- | --- |
 | Registries and crafting | 11 item IDs including trinitite, one block, creative tab, 3 components, 56 sounds, 6 particle types, 9 recipes and unlocks | SAM, substation, fixed launcher, unlit blocks, remaining entities and block entity types, radiation effects, data maps and particle providers |
-| Designator | Settings, scope, weapon selection, loaded block/entity range and lock cue | Full screen, map, waypoints, camera, aircraft and player selection, targeting and launch for other weapons |
-| Shahed-136, Lancet, cruise missile | Item and selection data | Strike orders, launch, loiter, flight, retargeting, virtual flight, impacts |
+| Designator | Settings, scope, weapon selection, loaded block/entity range and lock cue | Full screen, map, waypoints, aircraft and player selection |
+| Shahed-136, Lancet, cruise missile | Scoped orders, ammo, orbit, terminal dive, active-area impacts | Retargeting, full guidance, terrain following and virtual flight |
 | Grad | Scoped order, 40-round packs, timed salvo, flight, wind, save data, OBJ rendering, launch cue, vanilla impact | Rack, virtual flight, abort and refunds, staged blast, trails, warnings, audio propagation |
-| B-2 and bunker-buster | Items and shared breach model | Ammunition consumption, carrier, bomb release and penetration |
-| ICBM and nuclear warheads | Items, limits, original shared model calculations | Two-key review, carrier simulation, detonation, cloud, flash, thermal effects, fallout, radiation and late chunk delivery |
+| B-2 and bunker-buster | Carrier, bomb release, ammo, limited penetration | Release solver, material-specific drilling and staged blast |
+| ICBM and nuclear warheads | Operator confirmation, carriers, timed arc, local blast, scaled crater, brief exposure and Geiger clicks | Two-player review, actual blast field, thermal effects, fallout, shielding and late chunk delivery |
 | SAM, sirens and fixed launcher | Interceptor item, sound registrations and launcher-link codec | Radar, intercepts, alarms, storage, automation, redstone, permissions |
 | Terrain and grid | Trinitite, district math, damage definitions | Work queues, ticket lifecycle, destruction, fire, crater, restoration, blackout, chunk lighting and save hooks |
-| Client effects and audio | Scope HUD, lock cue, shared propagation and sonic models | Camera routing, remaining OBJ baking, extraction and GPU passes, shader reloads, smoke, Doppler engine loops, distance delay and replay |
-| Multiplayer and commands | Loadout C2S, limits S2C, scoped Grad C2S, vanilla game-rule permissions | Other 12 C2S and all 32 original S2C messages, protocol negotiation, command tree, join/leave cleanup, multi-user and anti-abuse tests |
-| World settings and persistence | Five game rules, Grad entity and item codecs | Other settings, attachments, SalvoData, VirtualFlights, NuclearEvents, WorldClock, PowerGrid and RuinProgress codecs and upgrade tests |
+| Client effects and audio | Scope HUD, N camera, OBJ flight parts, warning sounds, Doppler loops, flash and procedural cloud | Cinematic camera, GPU volume passes, shader reloads, smoke, full propagation and replay |
+| Multiplayer and commands | Loadout C2S, limits S2C, scoped fire C2S, vanilla game-rule permissions | Remaining C2S and all 32 original S2C messages, protocol negotiation, command tree, join/leave cleanup, multi-user and anti-abuse tests |
+| World settings and persistence | Ten game rules, flight entity and item codecs | Other settings, attachments, SalvoData, VirtualFlights, NuclearEvents, WorldClock, PowerGrid and RuinProgress codecs and upgrade tests |
 
 World compatibility is unverified. The 1.21.1 alias and old namespace migration code relies on NeoForge registry and load hooks. Retaining identifiers does not restore the missing data types or entities. No automatic conversion runs. A future importer needs backed-up fixture worlds, explicit registry and NBT conversion, validation of missing IDs and save/reload assertions before use.
 

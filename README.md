@@ -2,7 +2,7 @@
 
 > **Fabric 26.3 development branch** · [Test installation and controls](docs/guide/fabric.md) · [Port status and verification](docs/FABRIC.md)
 >
-> Test the Strike Designator, recipes and experimental Grad salvos in loaded terrain. Other strikes are unavailable. Use a fresh instance and a disposable world. The feature list below describes the original NeoForge edition.
+> Test the Strike Designator and all six weapon selections in loaded terrain. Flight, damage and effects are experimental. Use a fresh instance and a disposable world. The feature list below describes the original NeoForge edition.
 
 ![Incoming: a nuclear fireball rising over the horizon at night](docs/media/banner.jpg)
 

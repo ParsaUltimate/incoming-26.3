@@ -27,7 +27,16 @@ public final class IncomingClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Scope.initialize();
-        EntityRendererRegistry.register(Content.ROCKET, GradRenderer::new);
+        new FlightView().initialize();
+        EntityRendererRegistry.register(Content.ROCKET, c -> new GradRenderer<>(c, "rocket"));
+        EntityRendererRegistry.register(Content.DRONE, c -> new GradRenderer<>(c, "drone", "prop", "booster"));
+        EntityRendererRegistry.register(Content.MISSILE, c -> new GradRenderer<>(c, "missile", "booster", "wing_l", "wing_r", "intake"));
+        EntityRendererRegistry.register(Content.LOITER, c -> new GradRenderer<>(c, "loiter", "prop", "wings"));
+        EntityRendererRegistry.register(Content.BOMBER, c -> new GradRenderer<>(c, "bomber", "door_l_in", "door_l_out", "door_r_in", "door_r_out"));
+        EntityRendererRegistry.register(Content.BOMB, c -> new GradRenderer<>(c, "bomb"));
+        EntityRendererRegistry.register(Content.BALLISTIC, c -> new GradRenderer<>(c, "icbm"));
+        EntityRendererRegistry.register(Content.SAM_SHOT, c -> new GradRenderer<>(c, "interceptor"));
+        EntityRendererRegistry.register(Content.BURST, CloudRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(LoadoutLimits.TYPE, (packet, context) -> limits = packet);
         ClientPlayConnectionEvents.DISCONNECT.register((connection, client) -> limits = LoadoutLimits.DEFAULT);
         UseItemCallback.EVENT.register((player, level, hand) -> {

@@ -30,10 +30,13 @@ with ZipFile(sys.argv[1]) as jar:
                 assert b'net/minecraft/client/' not in data and b'net/fabricmc/fabric/api/client/' not in data, path
         if path.endswith('.json') and path.startswith('data/'):
             assert b'neoforge:' not in jar.read(path), path
-    for mesh in ['rocket_body', 'rocket_body_lod1']:
+    for kind in ('rocket', 'drone', 'loiter', 'missile', 'bomber', 'bomb', 'icbm', 'interceptor'):
+        assert jar.read(f'assets/incoming/textures/block/weapon/{kind}.png').startswith(b'\x89PNG')
+        mesh = kind + '_body'
+        if kind != "interceptor": assert jar.read(f"assets/incoming/models/weapon/{mesh}_lod1.obj")
         assert b'\nf ' in jar.read(f'assets/incoming/models/weapon/{mesh}.obj')
     assert jar.read('assets/incoming/textures/block/weapon/rocket.png').startswith(b'\x89PNG')
-    assert not any(path.endswith(('Smoke.class', 'SalvoProbe.class')) for path in names)
+    assert not any(path.endswith(('Smoke.class', 'SalvoProbe.class', 'WeaponsProbe.class')) for path in names)
     sounds = json.loads(jar.read('assets/incoming/sounds.json'))
     for event in sounds.values():
         for entry in event['sounds']:

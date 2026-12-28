@@ -1,4 +1,13 @@
 {
+  "incoming.fabric.review": "Подтвердите %s кт в точке %s повторным пуском в ту же точку через 3–10 секунд.",
+  "incoming.fabric.armed": "Отдан приказ о ядерном ударе, %s кт.",
+  "incoming.fabric.alarm": "☢ ЯДЕРНАЯ ТРЕВОГА ☢",
+  "entity.incoming.burst": "Ядерное облако",
+  "gamerule.incoming.loiter_seconds": "Время барражирования в секундах",
+  "gamerule.incoming.nuke_flight_time": "Время полёта МБР в тактах",
+  "gamerule.incoming.early_warning": "Предупреждать ближайших игроков",
+  "gamerule.incoming.nuclear_enabled": "Разрешить ядерные удары",
+  "gamerule.incoming.block_damage": "Разрешить разрушение блоков",
   "gamerule.incoming.max_salvo": "Наибольший залп, шт.",
   "gamerule.incoming.max_spread": "Наибольший разброс, блоков",
   "gamerule.incoming.max_yield": "Наибольшая мощность, кт",

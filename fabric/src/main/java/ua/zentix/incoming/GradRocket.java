@@ -2,6 +2,8 @@ package ua.zentix.incoming;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
@@ -20,6 +22,9 @@ import ua.zentix.incoming.util.Wind;
 
 /** One persistent queued or flying Grad round. Vanilla tracking sends location and rotation. */
 public final class GradRocket extends Entity {
+    private static final EntityDataAccessor<Integer> OPERATOR = SynchedEntityData.defineId(GradRocket.class, EntityDataSerializers.INT);
+    public int operatorId() { return entityData.get(OPERATOR); }
+    void setOperatorId(int id) { entityData.set(OPERATOR, id); }
     private static final Ballistics.Drag DRAG = Ballistics.Drag.of(1e-4);
     private Vec3 origin, target, initial;
     private int delay, elapsed;
@@ -91,7 +96,7 @@ public final class GradRocket extends Entity {
             Vec3 at = hit.getLocation();
             // Temporary vanilla impact in loaded terrain. No synchronous ticket acquisition.
             if (FireGrad.loaded(world, at, at, 12) && world.getWorldBorder().isWithinBounds(BlockPos.containing(at))) {
-                world.explode(this, at.x, at.y, at.z, 2.0f, Level.ExplosionInteraction.TNT);
+                world.explode(this, at.x, at.y, at.z, 2.0f, Strike.damageMode(world));
             }
             discard();
         } else if (elapsed >= path.ticks()) {
@@ -101,7 +106,7 @@ public final class GradRocket extends Entity {
         }
     }
 
-    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {}
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) { builder.define(OPERATOR, -1); }
     @Override public boolean hurtServer(ServerLevel world, DamageSource source, float amount) { return false; }
 
     @Override

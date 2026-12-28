@@ -21,6 +21,7 @@ public final class ClientSmoke implements ClientModInitializer {
     private boolean sent;
     private int scopeTicks;
     private boolean tracked;
+    private int cloudTicks;
     private boolean fired;
     private int titleTicks;
     private int editorTicks;
@@ -81,9 +82,11 @@ public final class ClientSmoke implements ClientModInitializer {
                             System.out.println("INCOMING_SMOKE_CLICK " + fired);
                         }
                         for (var e : client.level.entitiesForRendering()) {
+                            if (e.getType() == Content.BURST) cloudTicks++;
                             if (e.getType() == Content.ROCKET && !e.isInvisible()) tracked = true;
                         }
-                        if (IncomingClient.limits().maxSpread() == 1) {
+                        if (IncomingClient.limits().maxSpread() == 1 && cloudTicks >= 40) {
+                            System.out.println("INCOMING_SMOKE_CLOUD ticks=" + cloudTicks);
                             if (!tracked || !fired) throw new AssertionError("No client flight");
                             System.out.println("INCOMING_SMOKE_FLIGHT");
                             client.options.keyUse.setDown(false);

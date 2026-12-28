@@ -37,6 +37,22 @@ public final class Content {
             EntityType.Builder.<GradRocket>of(GradRocket::new, MobCategory.MISC).sized(0.5f, 0.5f)
                     .clientTrackingRange(20).updateInterval(1).fireImmune().noSummon().build(ROCKET_KEY));
 
+    public static final EntityType<Strike> DRONE = flight("drone", 1.6f, 0.6f, 20);
+    public static final EntityType<Strike> MISSILE = flight("cruise_missile", 0.8f, 0.8f, 24);
+    public static final EntityType<Strike> LOITER = flight("loiter", 0.67f, 0.33f, 20);
+    public static final EntityType<Strike> BOMBER = flight("bomber", 6, 1.5f, 32);
+    public static final EntityType<Strike> BOMB = flight("bunker_buster", 0.8f, 0.8f, 24);
+    public static final EntityType<Strike> BALLISTIC = flight("icbm", 2, 2, 32);
+    public static final EntityType<Strike> SAM_SHOT = flight("interceptor", 0.5f, 0.5f, 24);
+    public static final EntityType<Strike> BURST = flight("burst", 1, 1, 32);
+
+    private static EntityType<Strike> flight(String name, float width, float height, int range) {
+        var key = ResourceKey.create(Registries.ENTITY_TYPE, id(name));
+        return Registry.register(BuiltInRegistries.ENTITY_TYPE, key,
+                EntityType.Builder.<Strike>of(Strike::new, MobCategory.MISC).sized(width, height)
+                        .clientTrackingRange(range).updateInterval(1).fireImmune().noSummon().build(key));
+    }
+
     public static final DataComponentType<Loadout> LOADOUT = Registry.register(
             BuiltInRegistries.DATA_COMPONENT_TYPE, id("loadout"), DataComponentType.<Loadout>builder()
                     .persistent(Loadout.CODEC).networkSynchronized(Loadout.STREAM_CODEC).build());

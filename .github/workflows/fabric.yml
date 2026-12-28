@@ -41,3 +41,4 @@ jobs:
         run: |
           ./smoke/run.sh
           if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --salvo; fi
+          if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --weapons; fi

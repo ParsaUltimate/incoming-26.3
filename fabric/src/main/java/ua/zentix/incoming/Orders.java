@@ -1,0 +1,149 @@
+package ua.zentix.incoming;
+
+import io.netty.buffer.ByteBuf;
+import java.util.ArrayList;
+import java.util.UUID;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.strike.Loadout;
+import ua.zentix.incoming.strike.WeaponType;
+
+/** The supplied weapon is a stale-click guard. All order data belong to the server. */
+public record Orders(WeaponType weapon) implements CustomPacketPayload {
+    public static final Type<Orders> TYPE = new Type<>(Incoming.id("fire"));
+    public static final StreamCodec<ByteBuf, Orders> CODEC = WeaponType.STREAM_CODEC.map(Orders::new, Orders::weapon);
+    @Override public Type<Orders> type() { return TYPE; }
+
+    private record Review(ServerLevel world, Vec3 point, Loadout order, long tick) {}
+    static void initialize() {
+        var reviews = new java.util.WeakHashMap<ServerPlayer, Review>();
+        PayloadTypeRegistry.serverboundPlay().register(TYPE, CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(TYPE, (packet, context) -> {
+            var p = context.player();
+            if (packet.weapon == WeaponType.ROCKET || !p.isAlive() || p.isSpectator() || !p.isUsingItem()) return;
+            var held = p.getItemInHand(p.getUsedItemHand());
+            if (held.getItem() != Content.DESIGNATOR || held != p.getUseItem() || p.getCooldowns().isOnCooldown(held)) return;
+            var w = p.level();
+            var rules = w.getGameRules();
+            var order = WorldRules.read(rules).clamp(held.getOrDefault(Content.LOADOUT, Loadout.DEFAULT));
+            if (order.weapon() != packet.weapon) return;
+            boolean op = p.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+            p.getCooldowns().addCooldown(held, 10);
+            if (!op && !rules.get(WorldRules.EVERYONE)) {
+                p.sendOverlayMessage(Component.translatable("incoming.no_permission"));
+                return;
+            }
+            var point = FireGrad.target(p);
+            if (point == null || !p.mayInteract(w, BlockPos.containing(point))) {
+                p.sendOverlayMessage(Component.translatable("incoming.target_not_found.aim"));
+                return;
+            }
+            Review prior = reviews.remove(p);
+            if (order.nuclear()) {
+                if (!op || !rules.get(WorldRules.NUCLEAR)) {
+                    p.sendOverlayMessage(Component.translatable(op ? "incoming.nuke.disabled" : "incoming.nuke.ops_only"));
+                    return;
+                }
+                long now = w.getGameTime();
+                if (prior == null || prior.world != w || !prior.order.equals(order) || now - prior.tick > 200
+                        || now < prior.tick + 60 || point.distanceToSqr(prior.point) > 1) {
+                    reviews.put(p, new Review(w, point, order, now));
+                    p.sendSystemMessage(Component.translatable("incoming.fabric.review", order.nuke().yieldKt(),
+                            BlockPos.containing(point).toShortString()));
+                    return;
+                }
+                point = prior.point;
+            }
+            var inventory = p.getInventory();
+            Item item = ammunition(order.weapon());
+            boolean extra = order.nuclear() && order.weapon() != WeaponType.NUKE;
+            if (!p.isCreative() && (shortage(p, item, order.count()) || extra && shortage(p, Content.NUCLEAR_WARHEAD, 1))) return;
+            int wait = launch(w, p.getEyePosition().add(0, 2, 0), point, order, p.getUUID(), p);
+            if (wait == 0) {
+                p.sendOverlayMessage(Component.translatable("incoming.launch_failed"));
+                return;
+            }
+            if (!p.isCreative()) {
+                consume(inventory, item, order.count());
+                if (extra) consume(inventory, Content.NUCLEAR_WARHEAD, 1);
+            }
+            p.getCooldowns().addCooldown(held, wait);
+            p.sendOverlayMessage(order.nuclear() ? Component.translatable("incoming.fabric.armed", order.nuke().yieldKt())
+                    : Component.translatable("incoming.salvo.started." + order.weapon().getSerializedName(), order.count(), order.spread()));
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> reviews.remove(handler.player));
+    }
+
+    static Item ammunition(WeaponType weapon) {
+        return switch (weapon) {
+            case DRONE -> Content.SHAHED;
+            case LOITER -> Content.LANCET;
+            case MISSILE -> Content.CRUISE_MISSILE;
+            case BUNKER -> Content.BUNKER_BUSTER;
+            case NUKE -> Content.ICBM;
+            case ROCKET -> Content.GRAD_ROCKETS;
+        };
+    }
+
+    static boolean shortage(ServerPlayer player, Item item, int required) {
+        Inventory inventory = player.getInventory();
+        int total = 0;
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            var stack = inventory.getItem(i);
+            if (stack.getItem() == item) total += stack.getCount();
+        }
+        if (total >= required) return false;
+        player.sendOverlayMessage(Component.translatable("incoming.munitions.short",
+                item.getDefaultInstance().getHoverName(), required, total));
+        return true;
+    }
+
+    static void consume(Inventory inventory, Item item, int amount) {
+        for (int i = 0; i < inventory.getContainerSize() && amount > 0; i++) {
+            if (inventory.getItem(i).getItem() == item) amount -= inventory.removeItem(i, amount).getCount();
+        }
+    }
+
+    static int launch(ServerLevel world, Vec3 from, Vec3 point, Loadout order, UUID owner, ServerPlayer actor) {
+        if (order.weapon() == WeaponType.ROCKET || !from.isFinite() || !point.isFinite()
+                || from.distanceToSqr(point) > 405 * 405 || (order.nuclear() && !world.getGameRules().get(WorldRules.NUCLEAR))) return 0;
+        var rounds = new ArrayList<Strike>();
+        int delay = 10;
+        var rng = world.getRandom();
+        for (int i = 0; i < order.count(); i++) {
+            double angle = rng.nextDouble() * Math.PI * 2;
+            double radius = Math.sqrt(rng.nextDouble()) * order.spread();
+            Vec3 aim = point.add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+            var pos = BlockPos.containing(aim);
+            if (!world.getWorldBorder().isWithinBounds(pos) || !world.isPositionEntityTicking(pos)
+                    || !FireGrad.loaded(world, from, aim, 12) || actor != null && !actor.mayInteract(world, pos)) return 0;
+            rounds.add(Strike.queue(world, from, aim, order, owner, delay));
+            delay += switch (order.weapon()) {
+                case DRONE -> rng.nextIntBetweenInclusive(20, 40);
+                case MISSILE -> rng.nextIntBetweenInclusive(15, 30);
+                case LOITER -> rng.nextIntBetweenInclusive(40, 60);
+                case BUNKER -> rng.nextIntBetweenInclusive(60, 80);
+                default -> 200;
+            };
+        }
+        for (var round : rounds) {
+            if (!world.addFreshEntity(round)) {
+                rounds.forEach(Strike::discard);
+                return 0;
+            }
+        }
+        if (world.getGameRules().get(WorldRules.WARNINGS)) Strike.warn(world, point, order);
+        return delay;
+    }
+}

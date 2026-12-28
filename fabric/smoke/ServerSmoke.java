@@ -50,6 +50,13 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
                 }
                 if (!flew || !damaged) throw new AssertionError("No flight or impact");
                 System.out.println("INCOMING_SMOKE_IMPACT ticks=" + (world.getGameTime() - startTick));
+                server.getGameRules().set(WorldRules.NUCLEAR, true, server);
+                server.getGameRules().set(WorldRules.DESTRUCTION, false, server);
+                var testOrder = Loadout.DEFAULT.withNuke(new Loadout.Nuke(1, false, true));
+                if (Orders.launch(world, shooter.getEyePosition().add(0, 4, 0),
+                        net.minecraft.world.phys.Vec3.atCenterOf(target), testOrder, shooter.getUUID(), shooter) == 0) {
+                    throw new AssertionError("Test carrier launch failed");
+                }
                 server.getGameRules().set(WorldRules.SPREAD, 1, server);
                 stage++;
             }
@@ -58,6 +65,10 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
 
     @Override
     public void onInitializeServer() {
+        if (Files.exists(Path.of("incoming-smoke-only")) && Files.exists(Path.of("weapons-only"))) {
+            new WeaponsProbe().register();
+            return;
+        }
         if (Files.exists(Path.of("incoming-smoke-only")) && Files.exists(Path.of("salvo-only"))) {
             new SalvoProbe().register();
             return;

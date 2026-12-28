@@ -38,7 +38,7 @@ public record FireGrad() implements CustomPacketPayload {
         return true;
     }
 
-    private static Vec3 target(ServerPlayer player) {
+    static Vec3 target(ServerPlayer player) {
         var world = player.level();
         Vec3 eye = player.getEyePosition(), look = player.getViewVector(1);
         Vec3 end = eye;
@@ -104,12 +104,14 @@ public record FireGrad() implements CustomPacketPayload {
             delay += level.getRandom().nextIntBetweenInclusive(8, 12);
         }
         for (var round : rounds) {
+            round.setOperatorId(player.getId());
             if (!level.addFreshEntity(round)) {
                 rounds.forEach(GradRocket::discard);
                 player.sendOverlayMessage(Component.translatable("incoming.launch_failed"));
                 return;
             }
         }
+        if (rules.get(WorldRules.WARNINGS)) Strike.warn(level, point, choice);
         if (!player.isCreative()) pay(inventory, count);
         player.getCooldowns().addCooldown(held, delay);
         player.sendOverlayMessage(Component.translatable("incoming.salvo.started.rocket", count, choice.spread()));

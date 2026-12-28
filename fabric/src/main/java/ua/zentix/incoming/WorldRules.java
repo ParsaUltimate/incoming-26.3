@@ -12,6 +12,16 @@ import ua.zentix.incoming.strike.Loadout;
 
 /** Vanilla owns world persistence and operator checks. Only the rule definitions are static. */
 final class WorldRules {
+    static final GameRule<Integer> LOITER = GameRuleBuilder.forInteger(25).range(0, 600)
+            .buildAndRegister(Incoming.id("loiter_seconds"));
+    static final GameRule<Integer> FLIGHT = GameRuleBuilder.forInteger(1800).range(200, 72000)
+            .buildAndRegister(Incoming.id("nuke_flight_time"));
+    static final GameRule<Boolean> DESTRUCTION = GameRuleBuilder.forBoolean(true)
+            .buildAndRegister(Incoming.id("block_damage"));
+    static final GameRule<Boolean> NUCLEAR = GameRuleBuilder.forBoolean(false)
+            .buildAndRegister(Incoming.id("nuclear_enabled"));
+    static final GameRule<Boolean> WARNINGS = GameRuleBuilder.forBoolean(true)
+            .buildAndRegister(Incoming.id("early_warning"));
     static final GameRule<Boolean> EVERYONE = GameRuleBuilder.forBoolean(false)
             .buildAndRegister(Incoming.id("designator_for_everyone"));
     static final GameRule<Integer> SALVO = GameRuleBuilder.forInteger(LoadoutLimits.DEFAULT.maxSalvo())
