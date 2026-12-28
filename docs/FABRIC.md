@@ -22,12 +22,14 @@ The [26.3 migration notes](https://fabricmc.net/2026/09/15/263.html) give releas
 
 The fork baseline is 367ea798. Its 547 production Java files contain 131,592 lines. 125 files reference NeoForge. Keep the original `mod/` build, assets, 1.21.1 tests and scenarios as the reference until parity. Use `fabric/` for 26.3. The existing NeoForge job cannot validate Fabric. The new workflow builds and inspects a separate artifact. Neither target is a dependency of the other.
 
-* The Fabric main entrypoint registers vanilla resources and five play channels. Only the client entrypoint links screens, mouse, HUD, sound playback and camera code. Three client mixins cover zoom, scrolling and the attack binding. The old access transformer, NeoForge metadata and legacy mixin config stay out of the JAR.
+* The Fabric main entrypoint registers vanilla resources and six play channels. Only the client entrypoint links screens, mouse, HUD, sound playback and camera code. Three client mixins cover zoom, scrolling and the attack binding. The old access transformer, NeoForge metadata and legacy mixin config stay out of the JAR.
 * Common Java sources are compiled directly from the shared tree where the API permits it. The Fabric weapon table currently carries the subset required for loadout editing and the sound curve. Reconcile the flight constants with the full table before release. Stable weapon IDs and menu order are separate.
 * The designator uses the existing loadout codec, hand encoding, Grad burst selection and single nuclear round rule. The receiver checks the actual held item and living, non-spectator sender. World limits are native game rules. Clients receive limits at join and on change. Grad checks the game-master permission or an explicit world opt-in. This narrower default avoids enabling destructive actions for every player while protections are incomplete. There is no negotiated version handshake. Do not mix builds.
 * Target readout is a client-only 400-block ray with block occlusion and entity selection. The wheel hook runs at hotbar selection after SDL dispatch. The first-person FOV hook uses the default 4× zoom. The editor uses native widgets and no text fields. Far terrain, movement compensation for other cameras and full targeting remain open.
 * `resources.py` generates modern item definitions and converts vanilla crafting fallbacks and their advancements. Keep the original Create recipes in the reference tree. Restoring Create recipes requires conditions on both recipes and unlocks. The pack retains sound recordings, textures, translations, notices and licenses. The flight renderer reads the original OBJ meshes during resource reload and submits textured quads through the 26.3 extraction pipeline. The reference shader pipeline is still pending.
 * GPL-3.0-only applies to Incoming. See [LICENSE](../LICENSE), [sound credits](../SOUND-CREDITS.md) and the original [asset notices](../mod/src/main/resources/META-INF/ASSET-NOTICES.txt). Preserve third-party notices in packaged builds.
+
+The local map samples 81 × 81 surface columns from loaded client chunks. A `map_shot` carries a weapon ID and a column. The server ignores the supplied height and checks the current surface, ticking status, 400-block range, world border and permissions. Map fire can target behind obstacles. Scope and map share the same inventory, review and cooldown path. The `clear_links` channel only clears the held designator's launcher list.
 
 ## Experimental Grad path
 
@@ -48,7 +50,7 @@ The flight entities persist intent, timing and movement in vanilla saves. The de
 | Area | Implemented in the Fabric target | Work remaining before acceptance |
 | --- | --- | --- |
 | Registries and crafting | 14 item IDs, four blocks and three block entity types, creative tab, 3 components, 56 sounds, 6 particle types, 12 recipes and unlocks | Unlit blocks, remaining entities and block entity types, radiation effects, data maps and particle providers |
-| Designator | Settings, scope, weapon selection, loaded block/entity range and lock cue | Full screen, map, waypoints, aircraft and player selection |
+| Designator | Settings, scope, weapon selection, loaded block/entity range, lock cue and local surface map | Full screen, distant tiles, map panning, waypoints, aircraft and player selection |
 | Shahed-136, Lancet, cruise missile | Scoped orders, ammo, orbit, terminal dive, active-area impacts | Retargeting, full guidance, terrain following and virtual flight |
 | Grad | Scoped order, 40-round packs, timed salvo, flight, wind, save data, OBJ rendering, launch cue, vanilla impact | Rack, virtual flight, abort and refunds, staged blast, trails, audio propagation |
 | B-2 and bunker-buster | Carrier, bomb release, ammo, limited penetration | Release solver, material-specific drilling and staged blast |

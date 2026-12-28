@@ -7,7 +7,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -16,7 +15,6 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.strike.Loadout;
-import ua.zentix.incoming.strike.WeaponType;
 
 import java.util.ArrayList;
 
@@ -56,26 +54,8 @@ public record FireGrad() implements CustomPacketPayload {
         return wall.getType() == HitResult.Type.BLOCK ? point : null;
     }
 
-    static void request(ServerPlayer player) {
-        if (!player.isAlive() || player.isSpectator() || !player.isUsingItem()) return;
-        var held = player.getItemInHand(player.getUsedItemHand());
-        if (held.getItem() != Content.DESIGNATOR || held != player.getUseItem()
-                || player.getCooldowns().isOnCooldown(held)) return;
+    static void fire(ServerPlayer player, ItemStack held, Loadout choice, Vec3 point) {
         var level = player.level();
-        var rules = level.getGameRules();
-        var choice = WorldRules.read(rules).clamp(held.getOrDefault(Content.LOADOUT, Loadout.DEFAULT));
-        if (choice.weapon() != WeaponType.ROCKET) return;
-        player.getCooldowns().addCooldown(held, 10);
-        if (!rules.get(WorldRules.EVERYONE) && !player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
-            player.sendOverlayMessage(Component.translatable("incoming.no_permission"));
-            return;
-        }
-        Vec3 point = target(player);
-        if (point == null || !player.mayInteract(level, BlockPos.containing(point))) {
-            player.sendOverlayMessage(Component.translatable("incoming.target_not_found.aim"));
-            return;
-        }
-        if (DeviceBlock.assign(player, held, choice, point)) return;
         var inventory = player.getInventory();
         int count = choice.count();
         int available = available(inventory);

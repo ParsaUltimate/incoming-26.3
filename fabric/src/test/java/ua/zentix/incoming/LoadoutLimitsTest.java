@@ -60,4 +60,39 @@ class LoadoutLimitsTest {
             }
         }
     }
+
+    @Test
+    void scopedAndMapOrdersDoNotCarryLoadoutOrPermissionFlags() {
+        for (var weapon : WeaponType.menu()) {
+            var order = new Orders(weapon);
+            var shot = new MapShot(weapon, new net.minecraft.core.BlockPos(-25001234, -60, 1200));
+            var buffer = Unpooled.buffer();
+            try {
+                Orders.CODEC.encode(buffer, order);
+                assertEquals(1, buffer.readableBytes());
+                assertEquals(order, Orders.CODEC.decode(buffer));
+                MapShot.CODEC.encode(buffer, shot);
+                assertEquals(9, buffer.readableBytes());
+                assertEquals(shot, MapShot.CODEC.decode(buffer));
+                assertFalse(buffer.isReadable());
+            } finally {
+                buffer.release();
+            }
+        }
+    }
+
+    @Test
+    void clearingLinksCarriesOnlyTheHand() {
+        for (var hand : InteractionHand.values()) {
+            var buffer = Unpooled.buffer();
+            try {
+                var clear = new ClearLinks(hand);
+                ClearLinks.CODEC.encode(buffer, clear);
+                assertEquals(1, buffer.readableBytes());
+                assertEquals(clear, ClearLinks.CODEC.decode(buffer));
+            } finally {
+                buffer.release();
+            }
+        }
+    }
 }

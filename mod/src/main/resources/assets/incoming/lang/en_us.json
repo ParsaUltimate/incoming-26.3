@@ -1,6 +1,7 @@
 {
   "gamerule.incoming.outage_ticks": "Outage duration in ticks",
   "incoming.fabric.unlink": "Clear launcher links",
+  "incoming.fabric.map": "Select a point · Scroll to zoom · %s blocks per cell",
   "incoming.fabric.review": "Confirm %s kt at %s by firing at the same point again in 3–10 seconds.",
   "incoming.fabric.armed": "Nuclear strike ordered, %s kt.",
   "incoming.fabric.alarm": "☢ NUCLEAR ALERT ☢",

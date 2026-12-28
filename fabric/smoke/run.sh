@@ -89,9 +89,10 @@ if [[ -n ${server_pid:-} ]]; then
     grep -F INCOMING_SMOKE_SERVER_CLAMP client.log
     grep -F INCOMING_SMOKE_FLIGHT client.log
     grep -F INCOMING_SMOKE_CLOUD client.log
+    grep -F INCOMING_SMOKE_MAP client.log
     wait "$server_pid"
     server_pid=
-    for marker in JOINED DENIED PAID IMPACT LAUNCHER; do
+    for marker in JOINED DENIED PAID IMPACT LAUNCHER SURFACE; do
         grep -F "INCOMING_SMOKE_$marker" ../fabric/second.log
     done
 fi

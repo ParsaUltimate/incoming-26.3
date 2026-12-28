@@ -15,7 +15,7 @@ All six weapon selections have experimental launch paths. The original guide des
 
 Only operators can launch by default. Use `/gamerule incoming:designator_for_everyone true` in an isolated test world to let non-operators launch too. Reset it to `false` afterwards. **The explosion can damage blocks and players.** Do not use on a public server. Claim protection and friendly-fire rules have not been validated.
 
-Select Shahed, Lancet, cruise missile or B-2 in the editor and carry one matching munition per shot. Lancet circles for 25 seconds by default. The B-2 releases a penetrating bomb. Press **N** to follow your nearest tracked projectile and again to return. Flights leaving active terrain can disappear without refund. The map and long-range simulation remain unavailable.
+Select Shahed, Lancet, cruise missile or B-2 in the editor and carry one matching munition per shot. Lancet circles for 25 seconds by default. The B-2 releases a penetrating bomb. Press **N** to follow your nearest tracked projectile and again to return. Flights leaving active terrain can disappear without refund. Long-range simulation remains unavailable.
 
 **Nuclear strikes are disabled by default.** In a disposable world, an operator can set `/gamerule incoming:nuclear_enabled true`. Choose ICBM or fit a nuclear warhead to the cruise missile or B-2. The latter two require an extra warhead in survival. Set the yield and burst mode where available. Fire twice at the same point, with 3 to 10 seconds between clicks. Only operators can confirm. This test uses one operator. Turn the rule off after testing. A ground burst can leave a crater and a short-lived hazard. Hold the Geiger counter nearby to hear clicks. The cloud lasts up to two minutes and the flash respects the lightning flash accessibility option. Set `/gamerule incoming:block_damage false` before firing to limit terrain damage. Entities may still be harmed.
 
@@ -24,6 +24,10 @@ For building and the full checklist see [Fabric migration](../FABRIC.md).
 ## World settings
 
 Operators can adjust the designator limits with `/gamerule`. For example, `/gamerule incoming:max_salvo 7` limits a conventional salvo to seven rounds. The defaults are `incoming:max_salvo 30`, `incoming:max_spread 150`, `incoming:max_yield 100` and `incoming:carrier_nukes true`. These settings affect stored selections. They grant no launch permission. The test build does not import NeoForge configuration files.
+
+## Targeting map
+
+With the designator in your main hand, press **comma** to open a north-up map of loaded terrain. Scroll to change the sampling interval between 1 and 8 blocks. Click a colored cell and check its coordinates. Press **Enter** or **FIRE** to send the order. The server checks the current surface, distance, active chunks, permissions and ammunition. Map strikes can reach over obstacles within 400 blocks. Linked launchers receive a mission instead. For nuclear confirmation, reopen the map and select the same column.
 
 ## Ground systems
 

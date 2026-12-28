@@ -27,7 +27,7 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
     private boolean flew;
 
     private void exercise(MinecraftServer server) {
-        if (shooter == null || stage == 4) return;
+        if (shooter == null || stage == 5) return;
         var world = shooter.level();
         var rockets = world.getEntities(Content.ROCKET, r -> true);
         var inventory = shooter.getInventory();
@@ -75,7 +75,20 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
                         net.minecraft.world.phys.Vec3.atCenterOf(target), testOrder, shooter.getUUID(), shooter) == 0) {
                     throw new AssertionError("Test carrier launch failed");
                 }
+                world.setBlockAndUpdate(target.above(3), Blocks.STONE.defaultBlockState());
+                shooter.getInventory().setItem(2, Content.LANCET.getDefaultInstance());
                 server.getGameRules().set(WorldRules.SPREAD, 1, server);
+                stage++;
+            }
+        } else if (stage == 4) {
+            var aircraft = world.getEntities(Content.LOITER, e -> e.airborne());
+            if (!aircraft.isEmpty()) {
+                var point = net.minecraft.world.phys.Vec3.atCenterOf(target.above(3)).add(0, 0.5, 0);
+                if (!aircraft.getFirst().aim().equals(point) || !shooter.getInventory().getItem(2).isEmpty()) {
+                    throw new AssertionError("Wrong map surface or ammunition");
+                }
+                System.out.println("INCOMING_SMOKE_SURFACE " + point);
+                server.getGameRules().set(WorldRules.SPREAD, 2, server);
                 stage++;
             }
         }

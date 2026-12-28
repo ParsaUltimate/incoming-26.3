@@ -22,6 +22,8 @@ public final class ClientSmoke implements ClientModInitializer {
     private int scopeTicks;
     private boolean tracked;
     private int cloudTicks;
+    private int mapTicks;
+    private boolean testingMap;
     private boolean fired;
     private int titleTicks;
     private int editorTicks;
@@ -59,6 +61,26 @@ public final class ClientSmoke implements ClientModInitializer {
                         new ServerData("Incoming smoke", host, ServerData.Type.OTHER), false, null);
             } else if (client.player != null && client.player.getMainHandItem().getItem() == Content.DESIGNATOR
                     && IncomingClient.limits().maxSalvo() == 7 && ClientPlayNetworking.canSend(SetLoadout.TYPE)) {
+                if (testingMap) {
+                    var setting = client.player.getMainHandItem().get(Content.LOADOUT);
+                    if (setting == null || setting.weapon() != WeaponType.LOITER) return;
+                    if (++mapTicks == 1) client.gui.setScreen(new TargetMap());
+                    if (mapTicks == 15 && client.gui.screen() instanceof TargetMap map) {
+                        int cell = Math.max(1, Math.min(map.height - 74, map.width - 18) / 81);
+                        int left = (map.width - cell * 81) / 2;
+                        int top = (map.height - cell * 81 - 20) / 2;
+                        map.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(left + 40 * cell, top + 52 * cell,
+                                new net.minecraft.client.input.MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
+                        map.keyPressed(new net.minecraft.client.input.KeyEvent(
+                                com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0));
+                        if (client.gui.screen() instanceof TargetMap) throw new AssertionError("Map declined selection");
+                    }
+                    if (IncomingClient.limits().maxSpread() == 2) {
+                        System.out.println("INCOMING_SMOKE_MAP");
+                        client.stop();
+                    }
+                    return;
+                }
                 if (!sent) {
                     sent = true;
                     ClientPlayNetworking.send(new SetLoadout(InteractionHand.MAIN_HAND,
@@ -90,7 +112,8 @@ public final class ClientSmoke implements ClientModInitializer {
                             if (!tracked || !fired) throw new AssertionError("No client flight");
                             System.out.println("INCOMING_SMOKE_FLIGHT");
                             client.options.keyUse.setDown(false);
-                            client.stop();
+                            testingMap = true;
+                            ClientPlayNetworking.send(new SetLoadout(InteractionHand.MAIN_HAND, Loadout.DEFAULT.withWeapon(WeaponType.LOITER)));
                         }
                     }
                 }

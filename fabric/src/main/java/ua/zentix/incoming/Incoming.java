@@ -18,7 +18,6 @@ public final class Incoming implements ModInitializer {
         Content.initialize();
         PayloadTypeRegistry.clientboundPlay().register(LoadoutLimits.TYPE, LoadoutLimits.CODEC);
         WorldRules.initialize();
-        Orders.initialize();
         PayloadTypeRegistry.serverboundPlay().register(ClearLinks.TYPE, ClearLinks.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ClearLinks.TYPE, (packet, context) -> {
             var p = context.player();
@@ -26,7 +25,7 @@ public final class Incoming implements ModInitializer {
             if (p.isAlive() && !p.isSpectator() && stack.getItem() == Content.DESIGNATOR) stack.remove(Content.LAUNCHERS);
         });
         PayloadTypeRegistry.serverboundPlay().register(FireGrad.TYPE, FireGrad.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(FireGrad.TYPE, (packet, context) -> FireGrad.request(context.player()));
+        Orders.initialize();
         PayloadTypeRegistry.serverboundPlay().register(SetLoadout.TYPE, SetLoadout.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SetLoadout.TYPE, (packet, context) -> {
             var player = context.player();

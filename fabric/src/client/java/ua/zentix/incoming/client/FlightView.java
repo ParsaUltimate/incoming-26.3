@@ -23,6 +23,8 @@ import ua.zentix.incoming.sound.Noise;
 
 final class FlightView {
     private final Map<Strike, Engine> engines = new HashMap<>();
+    private final KeyMapping map = KeyMappingHelper.registerKeyMapping(
+            new KeyMapping("key.incoming.map", InputConstants.KEY_COMMA, KeyMapping.Category.MISC));
     private final KeyMapping camera = KeyMappingHelper.registerKeyMapping(
             new KeyMapping(Incoming.CAMERA_KEY, InputConstants.KEY_N, KeyMapping.Category.MISC));
     private Entity riding;
@@ -42,6 +44,8 @@ final class FlightView {
             riding = null;
             return;
         }
+        if (map.consumeClick() && mc.gui.screen() == null && mc.getCameraEntity() == mc.player
+                && mc.player.getMainHandItem().getItem() == Content.DESIGNATOR) mc.gui.setScreen(new TargetMap());
         boolean toggle = camera.consumeClick();
         if (riding != null && (toggle || riding.isRemoved() || riding.level() != mc.level || !mc.player.isAlive()
                 || riding != mc.getCameraEntity())) {
