@@ -85,7 +85,7 @@ final class SalvoProbe {
         }
         if (!seen) return;
         durations.add(System.nanoTime() - start);
-        if (!rockets.isEmpty()) return;
+        if (!rockets.isEmpty() || VirtualFlights.get(world).size() > 0) return;
         int removed = 0;
         for (var pos : glass) if (world.getBlockState(pos).isAir()) removed++;
         if (removed == 0) throw new AssertionError("Glass target intact");

@@ -109,6 +109,14 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
             return;
         }
         ServerLifecycleEvents.SERVER_STARTED.register(ServerSmoke::check);
+        if (Files.exists(Path.of("pair-only"))) {
+            ServerLifecycleEvents.SERVER_STARTED.register(s -> {
+                s.overworld().setChunkForced(0,0,true);
+                s.overworld().setChunkForced(0,1,true);
+            });
+            new PairProbe().register();
+            return;
+        }
         ServerTickEvents.END_SERVER_TICK.register(this::exercise);
         ServerPlayConnectionEvents.JOIN.register((connection, sender, server) -> {
             connection.player.setItemInHand(InteractionHand.MAIN_HAND, Content.DESIGNATOR.getDefaultInstance());

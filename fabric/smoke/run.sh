@@ -5,6 +5,11 @@ cd "$(dirname "$0")/.."
 scratch=$(mktemp -d)
 cleanup() {
     if [[ -f "$scratch/fabric/second.log" ]]; then tail -100 "$scratch/fabric/second.log"; fi
+    if [[ -f "$scratch/client/peer.log" ]]; then tail -50 "$scratch/client/peer.log"; fi
+    if [[ -n ${peer_pid:-} ]]; then
+        kill "$peer_pid" 2>/dev/null || true
+        wait "$peer_pid" || true
+    fi
     if [[ -n ${server_pid:-} ]]; then
         kill "$server_pid" 2>/dev/null || true
         wait "$server_pid" || true
@@ -21,7 +26,7 @@ cp smoke/ClientSmoke.java src/client/java/ua/zentix/incoming/client/
 # Instrument only the disposable copy. The shipping renderer holds no test state.
 sed -i '/private static RenderType volume;/a\    static volatile boolean submitted;' src/client/java/ua/zentix/incoming/client/PlumeVolume.java
 sed -i '/nodes.submitCustomGeometry(pose, volume, (matrix, buffer) -> {/a\            submitted = true;' src/client/java/ua/zentix/incoming/client/PlumeVolume.java
-cp smoke/{ServerSmoke,SalvoProbe,WeaponsProbe,RangeProbe}.java src/main/java/ua/zentix/incoming/
+cp smoke/{ServerSmoke,SalvoProbe,WeaponsProbe,RangeProbe,ExposureProbe,PairProbe}.java src/main/java/ua/zentix/incoming/
 python3 - <<'PY'
 import json, pathlib
 path = pathlib.Path('src/main/resources/fabric.mod.json')
@@ -68,6 +73,12 @@ PY
     port=$(cat ../client/run/test-port)
     printf 'server-ip=127.0.0.1\nserver-port=%s\nonline-mode=false\nwhite-list=false\nenforce-secure-profile=false\nview-distance=3\nsimulation-distance=3\npause-when-empty-seconds=-1\n' "$port" >run/server.properties
     touch run/await-client
+    if [[ ${1:-} == --pair ]]; then
+        touch run/pair-only ../client/run/pair-only
+        cp -R ../client ../peer
+        echo "tasks.named('runClient') { args '--username', 'FirstPilot' }" >>../client/build.gradle
+        echo "tasks.named('runClient') { args '--username', 'SecondPilot' }" >>../peer/build.gradle
+    fi
     timeout --kill-after=10s 7m ./gradlew runServer --console=plain >second.log 2>&1 &
     server_pid=$!
     for _ in {1..120}; do
@@ -84,12 +95,28 @@ else
 fi
 echo 'onboardAccessibility:false' >run/options.txt
 export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe ALSOFT_DRIVERS=null SDL_AUDIO_DRIVER=dummy SDL_VIDEO_DRIVER=x11
+if [[ ${1:-} == --pair ]]; then
+    printf 'onboardAccessibility:false\nrenderDistance:3\nsimulationDistance:3\nmaxFps:30\n' >run/options.txt
+    cp run/options.txt ../peer/run/
+    (cd ../peer && exec timeout --kill-after=10s 5m xvfb-run -a -s '-screen 0 1024x768x24 +extension GLX' ./gradlew runClient --console=plain) >peer.log 2>&1 &
+    peer_pid=$!
+fi
 timeout --kill-after=10s 4m xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
     bash -ec 'glxinfo -B && exec ./gradlew runClient --console=plain' | tee client.log
 grep -F INCOMING_SMOKE_TITLE client.log
 grep -F INCOMING_SMOKE_EDITOR client.log
 
 if [[ -n ${server_pid:-} ]]; then
+    if [[ ${1:-} == --pair ]]; then
+        wait "$peer_pid" || { tail -100 peer.log; exit 1; }
+        peer_pid=
+        wait "$server_pid"
+        server_pid=
+        grep -F INCOMING_PAIR_PAID ../fabric/second.log
+        grep -F INCOMING_PAIR_TRACKED client.log
+        grep -F INCOMING_PAIR_TRACKED peer.log
+        exit 0
+    fi
     grep -F INCOMING_SMOKE_SERVER_CLAMP client.log
     grep -F INCOMING_SMOKE_FLIGHT client.log
     grep -F INCOMING_SMOKE_CLOUD client.log

@@ -39,7 +39,6 @@ public final class Strike extends Entity {
     private UUID owner, track;
     private int age, delay, duration, dropTick;
     private boolean air, detached;
-    private int cursor;
     private final FlightController steering = new FlightController(0, 0);
 
     public Strike(EntityType<? extends Strike> type, Level level) { super(type, level); }
@@ -159,8 +158,8 @@ public final class Strike extends Entity {
             if (getType() == Content.DRONE || getType() == Content.MISSILE || getType() == Content.SAM_SHOT) sound(w, ModSounds.LAUNCH_BOOSTER);
         }
         if (getType() == Content.BURST) {
-            cursor = Aftermath.tick(w, this, age, cursor, air);
-            if (age >= 2400) discard();
+            Aftermath.tick(w, this, age, air);
+            if (age >= ua.zentix.incoming.nuclear.model.MushroomModel.lifeSeconds(Math.max(1, yieldKt())) * 20) discard();
             return;
         }
         if (getType() == Content.SAM_SHOT) { pursue(w); return; }
@@ -325,7 +324,6 @@ public final class Strike extends Entity {
         out.putInt("drop", dropTick);
         out.putInt("yield", yieldKt());
         out.putBoolean("air", air);
-        out.putInt("cursor", cursor);
     }
     @Override protected void readAdditionalSaveData(ValueInput in) {
         origin = in.read("origin", Vec3.CODEC).orElse(null);
@@ -337,7 +335,6 @@ public final class Strike extends Entity {
         delay = Math.clamp(in.getIntOr("delay", 0), 0, 10000);
         duration = Math.clamp(in.getIntOr("duration", 0), 0, 72000);
         dropTick = in.getIntOr("drop", 0);
-        cursor = Math.max(0, in.getIntOr("cursor", 0));
         air = in.getBooleanOr("air", false);
         entityData.set(AIR, air);
         if (origin != null && target != null) entityData.set(RELEASE, Math.max(0, (int) Math.ceil((origin.subtract(target).horizontalDistance() - 145) / 12)));

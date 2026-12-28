@@ -17,6 +17,7 @@ public final class Incoming implements ModInitializer {
     public void onInitialize() {
         Content.initialize();
         VirtualFlights.initialize();
+        NuclearHistory.initialize();
         Survey.initialize();
         var keys = new SecondKey.Queue();
         keys.initialize();

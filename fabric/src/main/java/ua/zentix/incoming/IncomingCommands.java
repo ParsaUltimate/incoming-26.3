@@ -99,6 +99,7 @@ final class IncomingCommands {
         int parked = 0;
         var remove = new ArrayList<Entity>();
         for (var world : source.getServer().getAllLevels()) {
+            if (all) NuclearHistory.get(world).clear();
             parked += VirtualFlights.get(world).clear(world, all ? null : player.getUUID());
             for (var e : world.getAllEntities()) {
                 if (e instanceof GradRocket r && (all || player != null && player.getUUID().equals(r.owner()))) remove.add(e);

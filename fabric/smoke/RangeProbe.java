@@ -52,6 +52,7 @@ final class RangeProbe {
                 try {
                     Files.writeString(Path.of("saved-flight"), shot.read("UUID", net.minecraft.core.UUIDUtil.CODEC).orElseThrow().toString());
                 } catch (java.io.IOException ex) { throw new AssertionError(ex); }
+                ExposureProbe.seed(w);
                 System.out.println("INCOMING_RANGE_PARKED distance=1024");
                 server.halt(false);
             }
@@ -71,6 +72,7 @@ final class RangeProbe {
         }
         if (returned && restored && ledger.size() == 0 && w.getEntities(Content.MISSILE, r -> true).isEmpty()) {
             if (!w.getBlockState(site).isAir()) throw new AssertionError("Target survived");
+            ExposureProbe.verify(w);
             System.out.println("INCOMING_RANGE_IMPACT distance=1024 uuid=true corridor=false remaining=0 ticks=" + ticks);
             server.halt(false);
         }

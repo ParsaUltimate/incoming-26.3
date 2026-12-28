@@ -137,15 +137,18 @@ final class VirtualFlights extends SavedData {
                 boolean ready = w.isPositionEntityTicking(BlockPos.containing(aim))
                         && FireGrad.loaded(w, aim, aim, 16);
                 if (distance <= 192 && !ready) prepare(w, BlockPos.containing(aim));
-                if (distance <= 160 && w.isPositionEntityTicking(e.blockPosition()) && FireGrad.loaded(w, e.position(), e.position(), 12)
-                        && ready) {
-                    if (e instanceof GradRocket r) r.reconnect(w);
-                    else ((Strike) e).reconnect(w);
-                    done = w.addFreshEntity(e);
-                } else if (distance > 160 || ready) {
+                if (distance > 160 || ready) {
+                    // Cross the boundary before attempting to attach. Otherwise the still-ticking
+                    // departure column can repeatedly reclaim a projectile at the very same step.
                     if (e instanceof GradRocket r) r.advance(w, true);
                     else ((Strike) e).advance(w, true);
                     done = e.isRemoved();
+                    if (!done && w.isPositionEntityTicking(e.blockPosition())
+                            && FireGrad.loaded(w, e.position(), e.position(), 12)) {
+                        if (e instanceof GradRocket r) r.reconnect(w);
+                        else ((Strike) e).reconnect(w);
+                        done = w.addFreshEntity(e);
+                    }
                 }
             }
             if (done) flights.remove(first);

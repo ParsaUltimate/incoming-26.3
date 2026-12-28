@@ -17,6 +17,8 @@ import ua.zentix.incoming.strike.Loadout;
 
 /** Allow the resource reload and several rendered frames before probing the editor. */
 public final class ClientSmoke implements ClientModInitializer {
+    private final boolean pair = Files.exists(Path.of("pair-only"));
+    private int pairTicks;
     private int ticks;
     private boolean sent;
     private int scopeTicks;
@@ -37,7 +39,7 @@ public final class ClientSmoke implements ClientModInitializer {
             if (client.gui.screen() instanceof net.minecraft.client.gui.screens.DisconnectedScreen failed) {
                 throw new AssertionError("Loopback disconnected: " + failed.getNarrationMessage().getString());
             }
-            if (ticks > 1600) throw new AssertionError("Timed out waiting for title, editor or settings sync");
+            if (ticks > (pair ? 3600 : 1600)) throw new AssertionError("Timed out waiting for title, editor or settings sync");
             if (client.gui.overlay() != null) return;
             if (client.gui.screen() instanceof TitleScreen && ++titleTicks == 20) {
                 if (client.getSoundManager().getSoundEvent(ua.zentix.incoming.Incoming.id("designator.lock")) == null) {
@@ -61,6 +63,32 @@ public final class ClientSmoke implements ClientModInitializer {
                         new ServerData("Incoming smoke", host, ServerData.Type.OTHER), false, null);
             } else if (client.player != null && client.player.getMainHandItem().getItem() == Content.DESIGNATOR
                     && IncomingClient.limits().maxSalvo() == 7 && ClientPlayNetworking.canSend(SetLoadout.TYPE)) {
+                if (pair) {
+                    int stage = IncomingClient.limits().maxSpread();
+                    if (stage != 120 && stage != 121) return;
+                    var choice = client.player.getMainHandItem().get(Content.LOADOUT);
+                    if (choice == null) return;
+                    boolean lead = choice.weapon() == WeaponType.NUKE;
+                    int time = ++pairTicks;
+                    if (stage == 120 && lead && (time == 30 || time == 110)) {
+                        ClientPlayNetworking.send(new ua.zentix.incoming.MapShot(WeaponType.NUKE,
+                                new net.minecraft.core.BlockPos(8,0,24)));
+                        System.out.println("INCOMING_PAIR_REVIEW " + time);
+                    }
+                    if (stage == 120 && !lead && time % 20 == 0) {
+                        ClientPlayNetworking.send(new ua.zentix.incoming.SecondKey());
+                    }
+                    if (stage == 121) {
+                        for (var e : client.level.entitiesForRendering()) {
+                            if (e.getType() == Content.BALLISTIC && !e.isInvisible()) {
+                                System.out.println("INCOMING_PAIR_TRACKED role=" + (lead ? "lead" : "partner"));
+                                client.stop();
+                                return;
+                            }
+                        }
+                    }
+                    return;
+                }
                 if (testingMap) {
                     var setting = client.player.getMainHandItem().get(Content.LOADOUT);
                     if (setting == null || setting.weapon() != WeaponType.LOITER) return;

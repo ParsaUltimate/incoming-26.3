@@ -43,3 +43,4 @@ jobs:
           if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --salvo; fi
           if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --range; fi
           if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --weapons; fi
+          if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --pair; fi
