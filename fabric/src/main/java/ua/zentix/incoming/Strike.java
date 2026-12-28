@@ -38,7 +38,7 @@ public final class Strike extends Entity {
     private Vec3 velocity = Vec3.ZERO;
     private UUID owner, track;
     private int age, delay, duration, dropTick;
-    private boolean air;
+    private boolean air, detached;
     private int cursor;
     private final FlightController steering = new FlightController(0, 0);
 
@@ -134,9 +134,18 @@ public final class Strike extends Entity {
 
     @Override public void tick() {
         super.tick();
-        if (!(level() instanceof ServerLevel w)) return;
+        if (level() instanceof ServerLevel w) advance(w, false);
+    }
+
+    void reconnect(ServerLevel w) {
+        entityData.set(START, (int) w.getGameTime() - age + delay);
+        if (owner != null && w.getPlayerByUUID(owner) != null) entityData.set(OPERATOR, w.getPlayerByUUID(owner).getId());
+    }
+
+    void advance(ServerLevel w, boolean virtual) {
+        detached = virtual;
         if (origin == null || target == null || !origin.isFinite() || !target.isFinite()
-                || origin.distanceToSqr(target) > 1100 * 1100 || !velocity.isFinite() || age > 74000) {
+                || origin.distanceToSqr(target) > 5000 * 5000 || !velocity.isFinite() || age > 74000) {
             discard();
             return;
         }
@@ -172,16 +181,17 @@ public final class Strike extends Entity {
         boolean missile = getType() == Content.MISSILE;
         Vec3 diff = target.subtract(position());
         double d = diff.horizontalDistance();
-        if (loiter && age <= duration) {
+        if (loiter && d > 64 && age <= duration) duration++;
+        if (loiter && d <= 64 && age <= duration) {
             var orbit = new Orbit(32, 1);
             orbit.steer(steering, position(), target, Vec3.ZERO, 1.6);
             steering.holdPitch(Math.clamp((getY() - target.y - 45) * 2, -45, 45), 0.3, 6, 2);
             moveTo(w, position().add(steering.forward().scale(1.6)), true);
             return;
         }
-        if (age > duration + 1800) { discard(); return; }
+        if (age > duration + 4800) { discard(); return; }
         // Climb into the cruise corridor. A short shot transitions directly to its diving leg.
-        boolean terminal = loiter || d < (missile ? 64 : 42);
+        boolean terminal = loiter && age > duration || d < (missile ? 64 : 42);
         double speed = terminal ? (loiter ? 4 : missile ? 5 : 3) : missile ? 4 : 2.1;
         Vec3 goal = target;
         if (!terminal) {
@@ -212,7 +222,8 @@ public final class Strike extends Entity {
             Strike bomb = new Strike(Content.BOMB, w);
             bomb.setup(position().add(0, -4, 0), target, owner, 0, yieldKt(), false);
             bomb.duration = Math.max(12, (int) Math.ceil(horizontal.length() / 10));
-            if (!w.addFreshEntity(bomb)) { discard(); return; }
+            if (detached) VirtualFlights.park(w, bomb);
+            else if (!w.addFreshEntity(bomb)) { discard(); return; }
             dropTick = age;
         }
         moveTo(w, position().add(step), false);
@@ -242,9 +253,17 @@ public final class Strike extends Entity {
     }
 
     private void moveTo(ServerLevel w, Vec3 next, boolean collide) {
-        if (!next.isFinite() || !w.isPositionEntityTicking(BlockPos.containing(next))
-                || !FireGrad.loaded(w, position(), next, 1)) { discard(); return; }
-        if (collide) {
+        if (!next.isFinite() || !w.getWorldBorder().isWithinBounds(BlockPos.containing(next))) { discard(); return; }
+        boolean ready = w.isPositionEntityTicking(BlockPos.containing(next)) && FireGrad.loaded(w, position(), next, 1);
+        if (!detached && !ready) {
+            if (getType() == Content.SAM_SHOT || dropTick > 0) discard();
+            else {
+                age--;
+                VirtualFlights.park(w, this);
+            }
+            return;
+        }
+        if (collide && ready) {
             var hit = w.clip(new ClipContext(position(), next, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this));
             if (hit.getType() == HitResult.Type.BLOCK) { impact(w, hit.getLocation()); return; }
         }

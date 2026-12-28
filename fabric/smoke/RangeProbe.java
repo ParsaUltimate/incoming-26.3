@@ -1,0 +1,78 @@
+package ua.zentix.incoming;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.strike.Loadout;
+import ua.zentix.incoming.strike.WeaponType;
+
+/** Only the two test sites are prepared. The middle of the corridor must stay unloaded. */
+final class RangeProbe {
+    private final boolean restart = Files.exists(Path.of("verify-reload"));
+    private final BlockPos site = new BlockPos(1032, 225, 8);
+    private final Vec3 start = new Vec3(8.5, 235, 8.5);
+    private final Vec3 aim = Vec3.atCenterOf(site);
+    private int ticks;
+    private boolean launched, returned, restored;
+
+    void register() {
+        ServerLifecycleEvents.SERVER_STARTED.register(s -> {
+            if (!restart) {
+                s.overworld().setChunkForced(0, 0, true);
+                VirtualFlights.get(s.overworld()).prepare(s.overworld(), site);
+            }
+        });
+        ServerTickEvents.END_SERVER_TICK.register(this::check);
+    }
+
+    private void check(MinecraftServer server) {
+        var w = server.overworld();
+        var ledger = VirtualFlights.get(w);
+        if (++ticks > 1600) throw new AssertionError("Range timeout " + ledger.size() + " " +
+                w.getEntities(Content.MISSILE, r -> true).stream().map(e -> e.position().toString()).toList());
+        if (w.getChunkSource().getChunkNow(32, 0) != null) throw new AssertionError("Loaded the corridor");
+        if (!restart) {
+            if (!launched) {
+                ledger.prepare(w, site);
+                if (!w.isPositionEntityTicking(site) || !w.isPositionEntityTicking(BlockPos.containing(start))) return;
+                for (var p : BlockPos.betweenClosed(site.offset(-4,-2,-4), site.offset(4,0,4)))
+                    w.setBlockAndUpdate(p, Blocks.GLASS.defaultBlockState());
+                var order = Loadout.DEFAULT.withWeapon(WeaponType.MISSILE).withCount(1).withSpread(0);
+                if (Orders.launch(w, start, aim, order, UUID.randomUUID(), null) == 0)
+                    throw new AssertionError("Launch rejected");
+                launched = true;
+            } else if (ledger.size() == 1) {
+                var shot = ledger.snapshot().getFirst();
+                try {
+                    Files.writeString(Path.of("saved-flight"), shot.read("UUID", net.minecraft.core.UUIDUtil.CODEC).orElseThrow().toString());
+                } catch (java.io.IOException ex) { throw new AssertionError(ex); }
+                System.out.println("INCOMING_RANGE_PARKED distance=1024");
+                server.halt(false);
+            }
+            return;
+        }
+        if (ledger.size() == 1 && !restored) {
+            restored = true;
+            System.out.println("INCOMING_RANGE_RELOADED");
+        }
+        for (var e : w.getEntities(Content.MISSILE, r -> true)) {
+            if (e.getX() < 960) continue;
+            try {
+                if (!e.getUUID().toString().equals(Files.readString(Path.of("saved-flight"))))
+                    throw new AssertionError("Flight identity changed");
+            } catch (java.io.IOException ex) { throw new AssertionError(ex); }
+            returned = true;
+        }
+        if (returned && restored && ledger.size() == 0 && w.getEntities(Content.MISSILE, r -> true).isEmpty()) {
+            if (!w.getBlockState(site).isAir()) throw new AssertionError("Target survived");
+            System.out.println("INCOMING_RANGE_IMPACT distance=1024 uuid=true corridor=false remaining=0 ticks=" + ticks);
+            server.halt(false);
+        }
+    }
+}

@@ -67,7 +67,7 @@ public final class Device extends BlockEntity implements WorldlyContainer {
     boolean program(ServerPlayer p, Loadout order, Vec3 point) {
         if (getBlockState().getBlock() != Content.LAUNCHER || !authorized(p)
                 || order.nuclear() || order.weapon() == WeaponType.BUNKER
-                || point.distanceToSqr(Vec3.atCenterOf(getBlockPos())) > 400 * 400) return false;
+                || point.distanceToSqr(Vec3.atCenterOf(getBlockPos())) > VirtualFlights.RANGE * VirtualFlights.RANGE) return false;
         mission = order;
         aim = point;
         setChanged();
@@ -202,7 +202,7 @@ public final class Device extends BlockEntity implements WorldlyContainer {
                 || ready > w.getGameTime() || !mission.equals(WorldRules.read(w.getGameRules()).clamp(mission))
                 || available(Orders.ammunition(mission.weapon())) < mission.count()) return;
         Vec3 origin = Vec3.atCenterOf(getBlockPos()).add(0, 2, 0);
-        if (origin.distanceToSqr(aim) > 405 * 405 || !w.getBlockState(getBlockPos().above()).isAir()) return;
+        if (origin.distanceToSqr(aim) > (VirtualFlights.RANGE + 5) * (VirtualFlights.RANGE + 5) || !w.getBlockState(getBlockPos().above()).isAir()) return;
         boolean grad = mission.weapon() == WeaponType.ROCKET;
         int delay = grad ? FireGrad.launch(w, p, origin, aim, mission) : Orders.launch(w, origin, aim, mission, owner, p);
         if (delay == 0) return;

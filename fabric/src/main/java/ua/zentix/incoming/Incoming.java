@@ -16,6 +16,8 @@ public final class Incoming implements ModInitializer {
     @Override
     public void onInitialize() {
         Content.initialize();
+        VirtualFlights.initialize();
+        Survey.initialize();
         var keys = new SecondKey.Queue();
         keys.initialize();
         IncomingCommands.initialize(keys);

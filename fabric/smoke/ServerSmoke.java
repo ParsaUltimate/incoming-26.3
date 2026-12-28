@@ -96,6 +96,10 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
 
     @Override
     public void onInitializeServer() {
+        if (Files.exists(Path.of("incoming-smoke-only")) && Files.exists(Path.of("range-only"))) {
+            new RangeProbe().register();
+            return;
+        }
         if (Files.exists(Path.of("incoming-smoke-only")) && Files.exists(Path.of("weapons-only"))) {
             new WeaponsProbe().register();
             return;

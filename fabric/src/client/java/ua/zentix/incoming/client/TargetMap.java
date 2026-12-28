@@ -14,6 +14,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
 import ua.zentix.incoming.Content;
 import ua.zentix.incoming.MapShot;
+import ua.zentix.incoming.Survey;
 import ua.zentix.incoming.strike.Loadout;
 
 /** North-up, sampled once on open and when zoom changes. No world requests for missing columns. */
@@ -22,6 +23,9 @@ final class TargetMap extends Screen {
     private final int[] colors = new int[SIZE * SIZE];
     private final BlockPos[] surface = new BlockPos[SIZE * SIZE];
     private int step = 2, cell, left, top, selected = -1;
+    private int panX, panZ;
+    private BlockPos survey;
+    private int pendingTicks;
     private Button fire;
     private Loadout order;
 
@@ -39,13 +43,14 @@ final class TargetMap extends Screen {
     private void sample() {
         fire.active = false;
         selected = -1;
+        survey = null;
         var w = minecraft.level;
         var p = minecraft.player;
         if (w == null || p == null) return;
         order = p.getMainHandItem().getOrDefault(Content.LOADOUT, Loadout.DEFAULT);
         for (int i = 0; i < surface.length; i++) {
-            int x = p.getBlockX() + (i % SIZE - SIZE / 2) * step;
-            int z = p.getBlockZ() + (i / SIZE - SIZE / 2) * step;
+            int x = p.getBlockX() + panX + (i % SIZE - SIZE / 2) * step;
+            int z = p.getBlockZ() + panZ + (i / SIZE - SIZE / 2) * step;
             var chunk = w.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, false);
             surface[i] = null;
             colors[i] = 0xff17212b;
@@ -62,7 +67,7 @@ final class TargetMap extends Screen {
     }
 
     @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
-        step = Math.clamp(vertical > 0 ? step / 2 : step * 2, 1, 8);
+        step = Math.clamp(vertical > 0 ? step / 2 : step * 2, 1, 64);
         sample();
         return true;
     }
@@ -74,13 +79,41 @@ final class TargetMap extends Screen {
         }
         selected = z / cell * SIZE + x / cell;
         fire.active = surface[selected] != null;
+        survey = null;
+        var p = minecraft.player;
+        if (!fire.active && p != null && ClientPlayNetworking.canSend(Survey.ASK)) {
+            survey = new BlockPos(p.getBlockX() + panX + (selected % SIZE - SIZE / 2) * step, 0,
+                    p.getBlockZ() + panZ + (selected / SIZE - SIZE / 2) * step);
+            pendingTicks = 0;
+            ClientPlayNetworking.send(new Survey(survey));
+        }
         return true;
     }
 
     @Override public boolean keyPressed(KeyEvent key) {
+        int dx = key.key() == InputConstants.KEY_RIGHT ? 1 : key.key() == InputConstants.KEY_LEFT ? -1 : 0;
+        int dz = key.key() == InputConstants.KEY_DOWN ? 1 : key.key() == InputConstants.KEY_UP ? -1 : 0;
+        if (dx != 0 || dz != 0) {
+            panX = Math.clamp(panX + dx * 10 * step, -4096, 4096);
+            panZ = Math.clamp(panZ + dz * 10 * step, -4096, 4096);
+            sample();
+            return true;
+        }
         if (key.key() != InputConstants.KEY_RETURN) return super.keyPressed(key);
         fire();
         return true;
+    }
+
+    void receive(BlockPos point) {
+        if (survey == null || selected < 0 || survey.getX() != point.getX() || survey.getZ() != point.getZ()) return;
+        survey = null;
+        surface[selected] = point;
+        colors[selected] = 0xff719666;
+        fire.active = true;
+    }
+
+    @Override public void tick() {
+        if (survey != null && ++pendingTicks > 310) survey = null;
     }
 
     private void fire() {
@@ -99,7 +132,14 @@ final class TargetMap extends Screen {
             int a = left + i % SIZE * cell, b = top + i / SIZE * cell;
             g.fill(a, b, a + cell, b + cell, colors[i]);
         }
-        mark(g, colors.length / 2, 0xffffffff);
+        int px = SIZE / 2 - Math.round((float) panX / step), pz = SIZE / 2 - Math.round((float) panZ / step);
+        if (px >= 0 && pz >= 0 && px < SIZE && pz < SIZE) mark(g, pz * SIZE + px, 0xffffffff);
+        if (survey != null) {
+            mark(g, selected, 0xfff5be53);
+            g.centeredText(font, Component.translatable("incoming.fabric.survey", survey.getX(), survey.getZ()),
+                    width / 2, top + SIZE * cell + 6, -1);
+            return;
+        }
         if (fire.active) {
             mark(g, selected, 0xffff4937);
             g.centeredText(font, Component.translatable("incoming.map.selected", surface[selected].toShortString()),

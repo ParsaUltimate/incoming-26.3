@@ -18,7 +18,7 @@ cp -R ../mod/src/{main,test} "$scratch/mod/src/"
 cp ../{LICENSE,SOUND-CREDITS.md} "$scratch/"
 cd "$scratch/fabric"
 cp smoke/ClientSmoke.java src/client/java/ua/zentix/incoming/client/
-cp smoke/{ServerSmoke,SalvoProbe,WeaponsProbe}.java src/main/java/ua/zentix/incoming/
+cp smoke/{ServerSmoke,SalvoProbe,WeaponsProbe,RangeProbe}.java src/main/java/ua/zentix/incoming/
 python3 - <<'PY'
 import json, pathlib
 path = pathlib.Path('src/main/resources/fabric.mod.json')
@@ -38,13 +38,14 @@ if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
         grep -F INCOMING_WEAPONS_COMPLETE first.log
         exit 0
     fi
-    if [[ ${1:-} == --salvo ]]; then
-        touch run/salvo-only
+    if [[ ${1:-} == --salvo || ${1:-} == --range ]]; then
+        if [[ $1 == --range ]]; then touch run/range-only; else touch run/salvo-only; fi
         echo 'pause-when-empty-seconds=-1' >>run/server.properties
         timeout 7m ./gradlew runServer --console=plain | tee first.log
-        grep -F INCOMING_SALVO_SAVED first.log
+        grep -E "INCOMING_SALVO_SAVED|INCOMING_RANGE_PARKED" first.log
         touch run/verify-reload
         timeout 7m ./gradlew runServer --console=plain | tee second.log
+        if [[ $1 == --range ]]; then grep -F INCOMING_RANGE_IMPACT second.log; exit 0; fi
         grep -F INCOMING_SALVO_RESTORED second.log
         grep -F INCOMING_SALVO_CLEARED second.log
         exit 0

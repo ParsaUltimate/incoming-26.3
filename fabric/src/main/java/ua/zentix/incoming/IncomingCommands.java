@@ -78,7 +78,7 @@ final class IncomingCommands {
         var order = WorldRules.read(world.getGameRules()).clamp(
                 Loadout.DEFAULT.withWeapon(weapon).withCount(count).withSpread(spread));
         var origin = source.getPosition().add(0, 3.5, 0);
-        if (at != null && at.isFinite() && origin.distanceToSqr(at) <= 405 * 405) {
+        if (at != null && at.isFinite() && origin.distanceToSqr(at) <= (VirtualFlights.RANGE + 5) * (VirtualFlights.RANGE + 5)) {
             int delay = weapon == WeaponType.ROCKET ? FireGrad.launch(world, player, origin, at, order)
                     : Orders.launch(world, origin, at, order, player == null ? null : player.getUUID(), player);
             if (delay > 0) {
@@ -96,16 +96,19 @@ final class IncomingCommands {
         var player = source.getPlayer();
         if (all) keys.clear();
         else if (player != null) keys.cancel(player);
+        int parked = 0;
         var remove = new ArrayList<Entity>();
         for (var world : source.getServer().getAllLevels()) {
+            parked += VirtualFlights.get(world).clear(world, all ? null : player.getUUID());
             for (var e : world.getAllEntities()) {
-                if (e instanceof GradRocket && all) remove.add(e);
+                if (e instanceof GradRocket r && (all || player != null && player.getUUID().equals(r.owner()))) remove.add(e);
                 if (e instanceof Strike s && (all || player != null && player.getUUID().equals(s.owner())
                         && s.yieldKt() == 0 && s.getType() != Content.BOMB)) remove.add(e);
             }
         }
         remove.forEach(Entity::discard);
-        source.sendSuccess(() -> Component.translatable("incoming.fabric.cleared", remove.size()), all);
-        return remove.size();
+        int count = parked + remove.size();
+        source.sendSuccess(() -> Component.translatable("incoming.fabric.cleared", count), all);
+        return count;
     }
 }

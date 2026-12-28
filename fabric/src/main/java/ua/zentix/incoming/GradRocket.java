@@ -24,7 +24,13 @@ import ua.zentix.incoming.util.Wind;
 public final class GradRocket extends Entity {
     private static final EntityDataAccessor<Integer> OPERATOR = SynchedEntityData.defineId(GradRocket.class, EntityDataSerializers.INT);
     public int operatorId() { return entityData.get(OPERATOR); }
-    void setOperatorId(int id) { entityData.set(OPERATOR, id); }
+    private java.util.UUID owner;
+    java.util.UUID owner() { return owner; }
+    Vec3 aim() { return target; }
+    void setOperator(net.minecraft.server.level.ServerPlayer p) {
+        owner = p.getUUID();
+        entityData.set(OPERATOR, p.getId());
+    }
     private static final Ballistics.Drag DRAG = Ballistics.Drag.of(1e-4);
     private Vec3 origin, target, initial;
     private int delay, elapsed;
@@ -60,9 +66,16 @@ public final class GradRocket extends Entity {
     @Override
     public void tick() {
         super.tick();
-        if (!(level() instanceof ServerLevel world)) return;
+        if (level() instanceof ServerLevel world) advance(world, false);
+    }
+
+    void reconnect(ServerLevel w) {
+        if (owner != null && w.getPlayerByUUID(owner) instanceof net.minecraft.server.level.ServerPlayer p) setOperator(p);
+    }
+
+    void advance(ServerLevel world, boolean virtual) {
         if (origin == null || target == null || !origin.isFinite() || !target.isFinite()
-                || origin.distanceToSqr(target) > 920 * 920 || elapsed < 0 || elapsed >= 800) {
+                || origin.distanceToSqr(target) > 2304 * 2304 || elapsed < 0 || elapsed >= 1200) {
             discard();
             return;
         }
@@ -77,20 +90,30 @@ public final class GradRocket extends Entity {
             setInvisible(false);
             world.playSound(null, blockPosition(), ModSounds.ROCKET_LAUNCH, SoundSource.PLAYERS, 2, 1);
         }
-        if (!initial.isFinite() || initial.lengthSqr() > 400 || weather == null) {
+        if (!initial.isFinite() || initial.lengthSqr() > 1024 || weather == null) {
             discard();
             return;
         }
-        if (path == null) path = Ballistics.fly(origin, initial, DRAG, Ballistics.Wind.of(weather), target.y - 64, 800);
+        if (path == null) path = Ballistics.fly(origin, initial, DRAG, Ballistics.Wind.of(weather), target.y - 64, 1200);
         Vec3 next = path.at(++elapsed);
         Vec3 step = next.subtract(position());
-        if (!next.isFinite() || step.lengthSqr() > 400 || !FireGrad.loaded(world, position(), next, 1)
-                || !world.isPositionEntityTicking(BlockPos.containing(next))) {
+        if (!next.isFinite() || step.lengthSqr() > 1024) {
             discard();
+            return;
+        }
+        if (!virtual && (!FireGrad.loaded(world, position(), next, 1)
+                || !world.isPositionEntityTicking(BlockPos.containing(next)))) {
+            elapsed--;
+            VirtualFlights.park(world, this);
             return;
         }
         setYRot((float) -Math.toDegrees(Math.atan2(step.x, step.z)));
         setXRot((float) -Math.toDegrees(Math.atan2(step.y, step.horizontalDistance())));
+        if (virtual && !FireGrad.loaded(world, position(), next, 1)) {
+            if (elapsed >= path.ticks()) discard();
+            else setPos(next);
+            return;
+        }
         var hit = world.clip(new ClipContext(position(), next, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this));
         if (hit.getType() == HitResult.Type.BLOCK) {
             Vec3 at = hit.getLocation();
@@ -114,6 +137,7 @@ public final class GradRocket extends Entity {
     @Override
     protected void addAdditionalSaveData(ValueOutput out) {
         if (origin == null || target == null) return;
+        if (owner != null) out.store("owner", net.minecraft.core.UUIDUtil.CODEC, owner);
         out.store("origin", Vec3.CODEC, origin);
         out.store("impact", Vec3.CODEC, target);
         out.putInt("delay", delay);
@@ -128,6 +152,7 @@ public final class GradRocket extends Entity {
 
     @Override
     protected void readAdditionalSaveData(ValueInput in) {
+        owner = in.read("owner", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
         origin = in.read("origin", Vec3.CODEC).orElse(null);
         target = in.read("impact", Vec3.CODEC).orElse(null);
         initial = in.read("velocity", Vec3.CODEC).orElse(null);

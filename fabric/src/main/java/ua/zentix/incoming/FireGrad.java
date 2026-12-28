@@ -77,6 +77,8 @@ public record FireGrad() implements CustomPacketPayload {
 
     static int launch(ServerLevel level, ServerPlayer player, Vec3 origin, Vec3 point, Loadout choice) {
         int count = choice.count();
+        if (VirtualFlights.get(level).size() + count > VirtualFlights.LIMIT
+                || origin.distanceToSqr(point) > 2048 * 2048) return 0;
         var rounds = new ArrayList<GradRocket>();
         int delay = 13;
         for (int i = 0; i < count; i++) {
@@ -88,7 +90,7 @@ public record FireGrad() implements CustomPacketPayload {
                 dx = dz = 0;
             }
             Vec3 aim = point.add(dx, 0, dz);
-            if (!loaded(level, origin, aim, 12) || !level.isPositionEntityTicking(BlockPos.containing(aim))
+            if (origin.distanceToSqr(aim) > 2304 * 2304
                     || !level.getWorldBorder().isWithinBounds(BlockPos.containing(aim))
                     || player != null && !player.mayInteract(level, BlockPos.containing(aim))) {
                 return 0;
@@ -97,7 +99,7 @@ public record FireGrad() implements CustomPacketPayload {
             delay += level.getRandom().nextIntBetweenInclusive(8, 12);
         }
         for (var round : rounds) {
-            if (player != null) round.setOperatorId(player.getId());
+            if (player != null) round.setOperator(player);
             if (!level.addFreshEntity(round)) {
                 rounds.forEach(GradRocket::discard);
                 return 0;

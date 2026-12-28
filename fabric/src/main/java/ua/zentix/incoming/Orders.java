@@ -148,7 +148,8 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
     private static int launch(ServerLevel world, Vec3 from, Vec3 point, Loadout order, UUID owner,
                               ServerPlayer actor, boolean warning) {
         if (order.weapon() == WeaponType.ROCKET || !from.isFinite() || !point.isFinite()
-                || from.distanceToSqr(point) > 405 * 405 || (order.nuclear() && !world.getGameRules().get(WorldRules.NUCLEAR))) return 0;
+                || VirtualFlights.get(world).size() + order.count() > VirtualFlights.LIMIT
+                || from.distanceToSqr(point) > (VirtualFlights.RANGE + 5) * (VirtualFlights.RANGE + 5) || (order.nuclear() && !world.getGameRules().get(WorldRules.NUCLEAR))) return 0;
         var rounds = new ArrayList<Strike>();
         int delay = 10;
         if (warning && order.nuclear()) {
@@ -161,8 +162,7 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
             double radius = Math.sqrt(rng.nextDouble()) * order.spread();
             Vec3 aim = point.add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
             var pos = BlockPos.containing(aim);
-            if (!world.getWorldBorder().isWithinBounds(pos) || !world.isPositionEntityTicking(pos)
-                    || !FireGrad.loaded(world, from, aim, 12) || actor != null && !actor.mayInteract(world, pos)) return 0;
+            if (!world.getWorldBorder().isWithinBounds(pos) || actor != null && !actor.mayInteract(world, pos)) return 0;
             rounds.add(Strike.queue(world, from, aim, order, owner, delay));
             delay += switch (order.weapon()) {
                 case DRONE -> rng.nextIntBetweenInclusive(20, 40);

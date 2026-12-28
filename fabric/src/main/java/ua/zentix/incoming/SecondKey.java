@@ -51,7 +51,7 @@ public record SecondKey() implements CustomPacketPayload {
             return rules.get(WorldRules.NUCLEAR) && rules.get(WorldRules.EVERYONE) && !rules.get(WorldRules.OPS_ONLY)
                     && held.getItem() == Content.DESIGNATOR && !held.has(Content.LAUNCHERS)
                     && request.order.equals(WorldRules.read(rules).clamp(held.getOrDefault(Content.LOADOUT, Loadout.DEFAULT)))
-                    && request.point.distanceToSqr(owner.getEyePosition()) <= 400 * 400;
+                    && request.point.distanceToSqr(owner.getEyePosition()) <= VirtualFlights.RANGE * VirtualFlights.RANGE;
         }
 
         private void expire() {

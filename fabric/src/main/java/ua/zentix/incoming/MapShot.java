@@ -19,14 +19,13 @@ public record MapShot(WeaponType weapon, BlockPos column) implements CustomPacke
     Vec3 target(ServerPlayer p) {
         var w = p.level();
         int x = column.getX(), z = column.getZ();
-        double dx = x + 0.5 - p.getX(), dz = z + 0.5 - p.getZ();
-        if (dx * dx + dz * dz > 400 * 400 || !w.getWorldBorder().isWithinBounds(column)) return null;
+        if (!Survey.within(p, column)) return null;
         var chunk = w.getChunkSource().getChunkNow(x >> 4, z >> 4);
         if (chunk == null) return null;
         int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15);
         var pos = new BlockPos(x, y, z);
         if (!w.isPositionEntityTicking(pos) || chunk.getBlockState(pos).isAir() || !p.mayInteract(w, pos)) return null;
         Vec3 at = Vec3.atCenterOf(pos).add(0, 0.5, 0);
-        return at.distanceToSqr(p.getEyePosition()) <= 400 * 400 ? at : null;
+        return at.distanceToSqr(p.getEyePosition()) <= VirtualFlights.RANGE * VirtualFlights.RANGE ? at : null;
     }
 }
