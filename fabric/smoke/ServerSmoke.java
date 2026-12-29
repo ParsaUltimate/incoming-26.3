@@ -76,9 +76,13 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
             if (!world.getEntities(Content.DRONE, r -> r.airborne()).isEmpty()) {
                 if (((Device) world.getBlockEntity(launcher)).count() != 0) throw new AssertionError("Launcher payment");
                 System.out.println("INCOMING_SMOKE_LAUNCHER linked=true signal=true stock=0");
+                // The map test selects a cell relative to the pilot. Keep the cloud beyond the
+                // 1 kt pressure shell (57.5 blocks), so knockback cannot move that reference.
+                var cloud = target.offset(0, 0, 40);
+                world.setBlockAndUpdate(cloud, Blocks.STONE.defaultBlockState());
                 var testOrder = Loadout.DEFAULT.withNuke(new Loadout.Nuke(1, false, true));
-                if (Orders.launch(world, shooter.getEyePosition().add(0, 4, 0),
-                        net.minecraft.world.phys.Vec3.atCenterOf(target), testOrder, shooter.getUUID(), shooter) == 0) {
+                if (Orders.launch(world, net.minecraft.world.phys.Vec3.atCenterOf(cloud).add(0, 12, -12),
+                        net.minecraft.world.phys.Vec3.atCenterOf(cloud), testOrder, shooter.getUUID(), shooter) == 0) {
                     throw new AssertionError("Test carrier launch failed");
                 }
                 world.setBlockAndUpdate(target.above(3), Blocks.STONE.defaultBlockState());
@@ -91,7 +95,8 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
             if (!aircraft.isEmpty()) {
                 var point = net.minecraft.world.phys.Vec3.atCenterOf(target.above(3)).add(0, 0.5, 0);
                 if (!aircraft.getFirst().aim().equals(point) || !shooter.getInventory().getItem(2).isEmpty()) {
-                    throw new AssertionError("Wrong map surface or ammunition");
+                    throw new AssertionError("Map expected " + point + " got " + aircraft.getFirst().aim()
+                            + " pilot=" + shooter.position() + " inventory=" + shooter.getInventory().getItem(2));
                 }
                 System.out.println("INCOMING_SMOKE_SURFACE " + point);
                 server.getGameRules().set(WorldRules.SPREAD, 2, server);
@@ -128,7 +133,7 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
             connection.player.setItemInHand(InteractionHand.MAIN_HAND, Content.DESIGNATOR.getDefaultInstance());
             shooter = connection.player;
             var world = shooter.level();
-            BlockPos base = new BlockPos(shooter.getBlockX(), 245, shooter.getBlockZ());
+            BlockPos base = new BlockPos(8, 245, 8);
             world.setBlockAndUpdate(base, Blocks.STONE.defaultBlockState());
             shooter.teleportTo(base.getX() + 0.5, 246, base.getZ() + 0.5);
             target = base.offset(0, 2, 24);

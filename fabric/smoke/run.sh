@@ -71,7 +71,7 @@ with socket.socket() as s:
     print(s.getsockname()[1])
 PY
     port=$(cat ../client/run/test-port)
-    printf 'server-ip=127.0.0.1\nserver-port=%s\nonline-mode=false\nwhite-list=false\nenforce-secure-profile=false\nview-distance=3\nsimulation-distance=3\npause-when-empty-seconds=-1\n' "$port" >run/server.properties
+    printf 'server-ip=127.0.0.1\nserver-port=%s\nonline-mode=false\nwhite-list=false\nenforce-secure-profile=false\nview-distance=6\nsimulation-distance=6\npause-when-empty-seconds=-1\n' "$port" >run/server.properties
     touch run/await-client
     if [[ ${1:-} == --pair ]]; then
         # Populate Loom's shared cache before two clients request the same objects.
@@ -102,7 +102,7 @@ fi
 echo 'onboardAccessibility:false' >run/options.txt
 export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe ALSOFT_DRIVERS=null SDL_AUDIO_DRIVER=dummy SDL_VIDEO_DRIVER=x11
 if [[ ${1:-} == --pair ]]; then
-    printf 'onboardAccessibility:false\nrenderDistance:3\nsimulationDistance:3\nmaxFps:30\n' >run/options.txt
+    printf 'onboardAccessibility:false\nrenderDistance:3\nsimulationDistance:5\nmaxFps:30\n' >run/options.txt
     cp run/options.txt ../peer/run/
     (cd ../peer && exec timeout --kill-after=10s 5m xvfb-run -a -s '-screen 0 1024x768x24 +extension GLX' ./gradlew runClient --console=plain) >peer.log 2>&1 &
     peer_pid=$!
