@@ -59,7 +59,8 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
             p.sendOverlayMessage(Component.translatable("incoming.no_permission"));
             return;
         }
-        var point = map == null ? FireGrad.target(p) : map.target(p);
+        var sight = map == null ? FireGrad.sight(p) : null;
+        var point = map != null ? map.target(p) : sight == null ? null : sight.point();
         if (point == null || !p.mayInteract(w, BlockPos.containing(point))) {
             p.sendOverlayMessage(Component.translatable("incoming.target_not_found.aim"));
             return;
@@ -108,21 +109,21 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
                 return;
             }
         }
-        execute(p, held, order, point, false, via);
+        execute(p, held, order, point, false, via, sight == null ? null : sight.subject());
     }
 
     static boolean execute(ServerPlayer p, net.minecraft.world.item.ItemStack held, Loadout order, Vec3 point, boolean warning) {
-        return execute(p, held, order, point, warning, Waypoints.NONE);
+        return execute(p, held, order, point, warning, Waypoints.NONE, null);
     }
 
     private static boolean execute(ServerPlayer p, net.minecraft.world.item.ItemStack held, Loadout order, Vec3 point,
-                                   boolean warning, Waypoints via) {
+                                   boolean warning, Waypoints via, UUID sighted) {
         var w = p.level();
         var inventory = p.getInventory();
         Item item = ammunition(order.weapon());
         boolean extra = order.nuclear() && order.weapon() != WeaponType.NUKE;
         if (!p.isCreative() && (shortage(p, item, order.count()) || extra && shortage(p, Content.NUCLEAR_WARHEAD, 1))) return false;
-        int wait = launch(w, p.getEyePosition().add(0, 2, 0), point, order, p.getUUID(), p, warning, via);
+        int wait = launch(w, p.getEyePosition().add(0, 2, 0), point, order, p.getUUID(), p, warning, via, sighted);
         if (wait == 0) {
             p.sendOverlayMessage(Component.translatable("incoming.launch_failed"));
             return false;
@@ -173,6 +174,11 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
 
     static int launch(ServerLevel world, Vec3 from, Vec3 point, Loadout order, UUID owner,
                       ServerPlayer actor, boolean warning, Waypoints via) {
+        return launch(world, from, point, order, owner, actor, warning, via, null);
+    }
+
+    private static int launch(ServerLevel world, Vec3 from, Vec3 point, Loadout order, UUID owner,
+                              ServerPlayer actor, boolean warning, Waypoints via, UUID sighted) {
         if (order.weapon() == WeaponType.ROCKET || !from.isFinite() || !point.isFinite()
                 || VirtualFlights.get(world).size() + order.count() > VirtualFlights.LIMIT
                 || from.distanceToSqr(point) > (VirtualFlights.RANGE + 5) * (VirtualFlights.RANGE + 5) || (order.nuclear() && !world.getGameRules().get(WorldRules.NUCLEAR))) return 0;
@@ -190,6 +196,7 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
             var pos = BlockPos.containing(aim);
             if (!world.getWorldBorder().isWithinBounds(pos) || actor != null && !actor.mayInteract(world, pos)) return 0;
             var strike = Strike.queue(world, from, aim, order, owner, delay);
+            if (sighted != null) strike.sight(sighted);
             if (!via.isEmpty()) strike.route(via.route(from).inLane((i - (order.count() - 1) * 0.5) * 2, 48, 96, aim));
             rounds.add(strike);
             delay += switch (order.weapon()) {

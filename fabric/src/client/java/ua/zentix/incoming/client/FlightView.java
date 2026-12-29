@@ -13,6 +13,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import ua.zentix.incoming.CameraLink;
 import ua.zentix.incoming.Content;
 import ua.zentix.incoming.GradRocket;
 import ua.zentix.incoming.Incoming;
@@ -59,6 +60,10 @@ final class FlightView {
             if (mc.getCameraEntity() == riding) mc.setCameraEntity(mc.player);
             riding = null;
             toggle = false;
+        }
+        if (riding instanceof Strike s && (s.getType() == Content.LOITER || s.getType() == Content.DRONE)
+                && mc.player.tickCount % 2 == 0 && ClientPlayNetworking.canSend(CameraLink.TYPE)) {
+            ClientPlayNetworking.send(new CameraLink(s.getId(), s.getYRot(), s.getXRot()));
         }
         Entity nearest = null;
         int trailBudget = 48;

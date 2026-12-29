@@ -27,7 +27,7 @@ import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.WeaponType;
 
-/** Persistent flight in the active simulation area. No chunk tickets or client-authoritative movement. */
+/** Server-authoritative movement shared by active entities and saved virtual flights. */
 public final class Strike extends Entity {
     private static final EntityDataAccessor<Integer> START = SynchedEntityData.defineId(Strike.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> OPERATOR = SynchedEntityData.defineId(Strike.class, EntityDataSerializers.INT);
@@ -38,6 +38,32 @@ public final class Strike extends Entity {
     private Vec3 origin, target;
     private Vec3 velocity = Vec3.ZERO;
     private UUID owner, track;
+    private double chased;
+    void sight(UUID subject) {
+        if ((getType() == Content.LOITER || getType() == Content.DRONE) && yieldKt() == 0) track = subject;
+    }
+
+    void follow(ServerLevel w, net.minecraft.server.level.ServerPlayer pilot) {
+        if (track == null || detached || pilot == null || !pilot.getUUID().equals(owner)) return;
+        var subject = w.getEntity(track);
+        if (subject == null || !subject.isAlive() || subject.isSpectator()) {
+            track = null;
+            return;
+        }
+        Vec3 next = subject.getBoundingBox().getCenter();
+        if (!CameraLink.frames(pilot, this, next) || !FireGrad.loaded(w, getEyePosition(), next, 1)
+                || !pilot.mayInteract(w, BlockPos.containing(next))
+                || w.clip(new ClipContext(getEyePosition(), next, ClipContext.Block.COLLIDER,
+                        ClipContext.Fluid.NONE, this)).getType() != HitResult.Type.MISS) return;
+        double moved = next.distanceTo(target);
+        if (chased + moved > 3000) {
+            track = null;
+            return;
+        }
+        chased += moved;
+        target = next;
+    }
+
     private Route route = Route.direct();
     void route(Route value) { route = value; }
     int leg() { return route.index(); }
@@ -96,6 +122,18 @@ public final class Strike extends Entity {
         float[] angles = FlightController.anglesTo(from, aim);
         steering.set(angles[0], 0);
         snapTo(from, angles[0], 0);
+    }
+
+    boolean redirect(Vec3 point, boolean dive) {
+        if (duration <= 0 || age > duration || getType() != Content.LOITER || !point.isFinite()) return false;
+        double moved = target.distanceTo(point);
+        if (chased + moved > 3000) return false;
+        chased += moved;
+        route = Route.direct();
+        target = point;
+        // Match the reference Lancet's near-target threshold. Keep the remaining orbit time otherwise.
+        if (dive || position().subtract(point).horizontalDistance() < 140) duration = Math.max(0, age - 1);
+        return true;
     }
 
     static Strike intercept(ServerLevel world, Vec3 from, Strike hostile, UUID owner) {
@@ -168,6 +206,8 @@ public final class Strike extends Entity {
             return;
         }
         if (getType() == Content.SAM_SHOT) { pursue(w); return; }
+        if (track != null && owner != null && w.getPlayerByUUID(owner) instanceof net.minecraft.server.level.ServerPlayer pilot
+                && (getType() == Content.DRONE || getType() == Content.LOITER)) follow(w, pilot);
         if (!route.finished()) {
             boolean bomber = getType() == Content.BOMBER;
             route.update(position(), bomber ? 13 : 5);
@@ -330,6 +370,7 @@ public final class Strike extends Entity {
         out.store("target", Vec3.CODEC, target);
         out.store("velocity", Vec3.CODEC, velocity);
         if (owner != null) out.store("owner", UUIDUtil.CODEC, owner);
+        out.putDouble("chased", chased);
         if (track != null) out.store("track", UUIDUtil.CODEC, track);
         out.putInt("age", age);
         out.putInt("delay", delay);
@@ -344,6 +385,7 @@ public final class Strike extends Entity {
         target = in.read("target", Vec3.CODEC).orElse(null);
         velocity = in.read("velocity", Vec3.CODEC).orElse(Vec3.ZERO);
         owner = in.read("owner", UUIDUtil.CODEC).orElse(null);
+        chased = Math.clamp(in.getDoubleOr("chased", 0), 0, 3000);
         track = in.read("track", UUIDUtil.CODEC).orElse(null);
         age = Math.clamp(in.getIntOr("age", 0), 0, 74001);
         delay = Math.clamp(in.getIntOr("delay", 0), 0, 10000);

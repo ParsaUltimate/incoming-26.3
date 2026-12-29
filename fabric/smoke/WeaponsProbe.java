@@ -195,6 +195,35 @@ final class WeaponsProbe {
         if (!owner.isCreative() && (!owner.getInventory().getItem(1).isEmpty() || !owner.getInventory().getItem(2).isEmpty()))
             throw new AssertionError("Missing payment");
         shots.getFirst().discard();
+        var lancet = Strike.queue(w, from, point, Loadout.DEFAULT.withWeapon(WeaponType.LOITER), owner.getUUID(), 0);
+        if (!w.addFreshEntity(lancet)) throw new AssertionError("No Lancet");
+        friend.setItemInHand(hand, Content.DESIGNATOR.getDefaultInstance());
+        owner.getCooldowns().removeCooldown(owner.getCooldowns().getCooldownGroup(held));
+        var subject = new net.minecraft.world.entity.decoration.ArmorStand(w, from.x, from.y, from.z + 8);
+        if (!w.addFreshEntity(subject)) throw new AssertionError("Missing moving target");
+        lancet.sight(subject.getUUID());
+        var forward = new CameraLink(lancet.getId(), 0, 0);
+        forward.receive(friend);
+        lancet.follow(w, owner);
+        if (!point.equals(lancet.aim())) throw new AssertionError("Foreign view");
+        forward.receive(owner);
+        lancet.follow(w, owner);
+        Vec3 seen = subject.getBoundingBox().getCenter();
+        if (!seen.equals(lancet.aim())) throw new AssertionError("No camera lock");
+        subject.snapTo(from.add(1,0,8));
+        lancet.follow(w, owner);
+        seen = subject.getBoundingBox().getCenter();
+        if (!seen.equals(lancet.aim())) throw new AssertionError("Lost moving target");
+        subject.snapTo(from.add(0,0,-8));
+        lancet.follow(w, owner);
+        if (!seen.equals(lancet.aim())) throw new AssertionError("Tracked out of frame");
+        subject.discard();
+        System.out.println("INCOMING_WEAPONS_TRACK foreign=false moving=true outside=false");
+        var dive = new GuideLoiter(lancet.getId(), false);
+        if (dive.apply(friend) || !dive.apply(owner) || lancet.redirect(point, true))
+            throw new AssertionError("Lancet must accept one dive from its operator");
+        lancet.discard();
+        System.out.println("INCOMING_WEAPONS_DIVE foreign=false owner=true replay=false");
         System.out.println("INCOMING_WEAPONS_KEYS self=false distant=false stale=false nearby=true replay=false delay=1800");
     }
 }

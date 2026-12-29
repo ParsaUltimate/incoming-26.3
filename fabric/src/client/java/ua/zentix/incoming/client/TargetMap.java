@@ -19,7 +19,7 @@ import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.Waypoints;
 import net.minecraft.world.phys.Vec3;
 
-/** North-up, sampled once on open and when zoom changes. No world requests for missing columns. */
+/** North-up, sampled once on open and when zoom changes. Only a selected unknown column can request a server survey. */
 final class TargetMap extends Screen {
     private static final int SIZE = 81;
     private final int[] colors = new int[SIZE * SIZE];

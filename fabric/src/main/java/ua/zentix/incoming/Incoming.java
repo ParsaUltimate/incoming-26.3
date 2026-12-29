@@ -33,6 +33,10 @@ public final class Incoming implements ModInitializer {
             if (p.isAlive() && !p.isSpectator() && stack.getItem() == Content.DESIGNATOR) stack.remove(Content.LAUNCHERS);
         });
         PayloadTypeRegistry.serverboundPlay().register(FireGrad.TYPE, FireGrad.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(GuideLoiter.TYPE, GuideLoiter.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(GuideLoiter.TYPE, (packet, context) -> packet.apply(context.player()));
+        PayloadTypeRegistry.serverboundPlay().register(CameraLink.TYPE, CameraLink.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(CameraLink.TYPE, (packet, context) -> packet.receive(context.player()));
         Orders.initialize(keys);
         PayloadTypeRegistry.serverboundPlay().register(SetLoadout.TYPE, SetLoadout.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SetLoadout.TYPE, (packet, context) -> {

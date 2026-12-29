@@ -31,6 +31,11 @@ final class CloudRenderer extends EntityRenderer<Strike, CloudRenderer.State> {
         int kt = Math.max(1, e.yieldKt());
         boolean surface = !e.airBurst();
         s.shape = MushroomModel.shape(t, kt, 0, surface, Math.max(0, t * 340), null);
+        // The model has no geometry before ignition or after dissipation. States may be reused.
+        if (s.shape == null) {
+            s.opacity = 0;
+            return;
+        }
         s.opacity = (float) s.shape.life();
         s.scale = (float) (18 / FireballModel.maxRadius(kt, surface));
         s.heat = (float) Math.clamp(FireballModel.brightness(Math.max(t, 0.001), kt)

@@ -36,7 +36,14 @@ public record FireGrad() implements CustomPacketPayload {
         return true;
     }
 
+    record Sight(Vec3 point, java.util.UUID subject) {}
+
     static Vec3 target(ServerPlayer player) {
+        var sight = sight(player);
+        return sight == null ? null : sight.point();
+    }
+
+    static Sight sight(ServerPlayer player) {
         var world = player.level();
         Vec3 eye = player.getEyePosition(), look = player.getViewVector(1);
         Vec3 end = eye;
@@ -50,8 +57,8 @@ public record FireGrad() implements CustomPacketPayload {
         var hit = ProjectileUtil.getEntityHitResult(player, eye, point,
                 player.getBoundingBox().expandTowards(point.subtract(eye)).inflate(1),
                 e -> e.isPickable() && !e.isSpectator(), eye.distanceToSqr(point));
-        if (hit != null) return hit.getLocation();
-        return wall.getType() == HitResult.Type.BLOCK ? point : null;
+        if (hit != null) return new Sight(hit.getLocation(), hit.getEntity().getUUID());
+        return wall.getType() == HitResult.Type.BLOCK ? new Sight(point, null) : null;
     }
 
     static void fire(ServerPlayer player, ItemStack held, Loadout choice, Vec3 point) {

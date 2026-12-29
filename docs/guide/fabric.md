@@ -15,9 +15,13 @@ All six weapon selections have experimental launch paths. The original guide des
 
 Only operators can launch by default. Use `/gamerule incoming:designator_for_everyone true` in an isolated test world to let non-operators launch too. Reset it to `false` afterwards. **The explosion can damage blocks and players.** Do not use on a public server. Claim protection and friendly-fire rules have not been validated.
 
-Select Shahed, Lancet, cruise missile or B-2 in the editor and carry one matching munition per shot. Lancet circles for 25 seconds by default. The B-2 releases a penetrating bomb. Press **N** to follow your nearest tracked projectile and again to return. Flights leaving active terrain can disappear without refund. Long-range simulation remains unavailable.
+Select Shahed, Lancet, cruise missile or B-2 in the editor and carry one matching munition per shot. Lancet circles for 25 seconds by default. The B-2 releases a penetrating bomb. Press **N** to follow your nearest tracked projectile and again to return. Eligible flights continue outside simulation. You lose the camera there, and unloaded obstacles are not checked. When aimed at an entity through the scope, a Shahed or Lancet follows it while visible in the onboard camera. It keeps the last seen point outside the frame.
 
-**Nuclear strikes are disabled by default.** In a disposable world, an operator can set `/gamerule incoming:nuclear_enabled true`. Choose ICBM or fit a nuclear warhead to the cruise missile or B-2. The latter two require an extra warhead in survival. Set the yield and burst mode where available. Fire twice at the same point, with 3 to 10 seconds between clicks. By default only operators can confirm. Turn the rule off after testing. A ground burst can leave a crater and a short-lived hazard. Hold the Geiger counter nearby to hear clicks. The cloud lasts up to two minutes and the flash respects the lightning flash accessibility option. Set `/gamerule incoming:block_damage false` before firing to limit terrain damage. Entities may still be harmed.
+To dive, hold the designator in your main hand and left-click in the Lancet camera. To redirect your nearest tracked Lancet, select Lancet, enter the scope first, then hold Shift and left-click. A target less than 140 horizontal blocks from the aircraft starts a dive. A distant target moves the orbit.
+
+**Nuclear strikes are disabled by default.** In a disposable world, an operator can set `/gamerule incoming:nuclear_enabled true`. Choose ICBM or fit a nuclear warhead to the cruise missile or B-2. The latter two require an extra warhead in survival. Set the yield and burst mode where available. Fire twice at the same point, with 3 to 10 seconds between clicks. By default only operators can confirm. Turn the rule off after testing. A surface burst can leave a crater and radioactive deposits. The volume cloud fades before the hazard ends. Use JVM option `-Dincoming.meshClouds=true` for simpler rendering. The flash respects the lightning flash accessibility option.
+
+The server saves fallout and pending terrain damage for up to seven model days. Wind moves the plume. Overhead cover reduces exposure and water rinses off some dust. Hold a Geiger counter to read the rate and accumulated dose. Logging out preserves your dose. Set `/gamerule incoming:block_damage false` before launch to limit terrain damage. Entities may still be harmed. Turning nuclear effects off clears environmental history and pending damage.
 
 For building and the full checklist see [Fabric migration](../FABRIC.md).
 
@@ -31,7 +35,9 @@ Only on an isolated server where non-operator testing is intended, enable `incom
 
 ## Targeting map
 
-With the designator in your main hand, press **comma** to open a north-up map of loaded terrain. Scroll to change the sampling interval between 1 and 8 blocks. Click a colored cell and check its coordinates. Press **Enter** or **FIRE** to send the order. The server checks the current surface, distance, active chunks, permissions and ammunition. Map strikes can reach over obstacles within 400 blocks. Linked launchers receive a mission instead. For nuclear confirmation, reopen the map and select the same column.
+With the designator in your main hand, press **comma**. North is up. Scroll to sample every 1–64 blocks, use arrows to pan and Space to recenter. Select a cell. Operators can click an unknown cell to request a surface survey. This can generate chunks. Wait for coordinates, then press **Enter** or **FIRE**. Range is up to 4,096 blocks or 2,048 for Grad. The server rechecks the surface, range, permissions and ammunition. For nuclear confirmation reopen the map and select the same column.
+
+For conventional Shahed, Lancet, cruise missile or B-2 orders without linked launchers, **Shift + left-click** adds up to five waypoints. Right-click removes the last. Use an ordinary click for the final target.
 
 ## Ground systems
 
@@ -41,4 +47,4 @@ With the designator in your main hand, press **comma** to open a north-up map of
 
 ## Commands and fire
 
-Use `/incoming help` and `/incoming clear`. Players can recall their own loaded conventional aircraft and missiles. Operators can clear all loaded flights and active bursts. Clearing never repairs terrain. Operators can use `/incoming give`, `/incoming drone at 8 201 24` or `/incoming salvo grad 3 0 look`. Conventional command launches bypass ammunition costs and use the same active-area checks. Nuclear strikes require the designator. The `incoming:blast_fires` game rule enables vanilla explosion ignition when block damage is enabled. It defaults to false. A held counter reports the local simulated fallout rate for a nearby active ground burst.
+Use `/incoming help` and `/incoming clear`. Players can recall their own conventional aircraft and missiles. Operators can clear active and virtual flights, bursts, fallout history and pending damage. Clearing never repairs terrain. Operators can use `/incoming give`, `/incoming drone at 8 201 24` or `/incoming salvo grad 3 0 look`. Conventional command launches bypass ammunition costs. Nuclear strikes require the designator. The `incoming:blast_fires` game rule enables vanilla explosion ignition when block damage is enabled. It defaults to false.
