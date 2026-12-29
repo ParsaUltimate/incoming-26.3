@@ -131,6 +131,12 @@ public final class GradRocket extends Entity {
         }
     }
 
+    // Use the reference draw range for tracked flights. The hit box is much smaller than the plume.
+    @Override public boolean shouldRenderAtSqrDistance(double distanceSq) {
+        double range = 1024;
+        return distanceSq < range * range;
+    }
+
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) { builder.define(OPERATOR, -1); }
     @Override public boolean hurtServer(ServerLevel world, DamageSource source, float amount) { return false; }
 

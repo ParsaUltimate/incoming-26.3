@@ -82,6 +82,12 @@ public final class Strike extends Entity {
     public Vec3 aim() { return target; }
     public boolean airborne() { return !isInvisible() && getType() != Content.BURST; }
 
+    // Use the reference draw range for tracked flights. The hit box is much smaller than the plume.
+    @Override public boolean shouldRenderAtSqrDistance(double distanceSq) {
+        double range = getType() == Content.SAM_SHOT ? 512 : 1024;
+        return distanceSq < range * range;
+    }
+
     @Override protected void defineSynchedData(SynchedEntityData.Builder b) {
         b.define(START, 0);
         b.define(OPERATOR, -1);

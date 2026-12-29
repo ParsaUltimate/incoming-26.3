@@ -153,7 +153,10 @@ public final class ClientSmoke implements ClientModInitializer {
                             System.out.println("INCOMING_SMOKE_CLICK " + fired);
                         }
                         for (var e : client.level.entitiesForRendering()) {
-                            if (e.getType() == Content.BURST) cloudTicks++;
+                            if (e.getType() == Content.BURST) {
+                                if (!e.shouldRenderAtSqrDistance(128 * 128)) throw new AssertionError("Distant plume culled");
+                                cloudTicks++;
+                            }
                             if (e.getType() == Content.ROCKET && !e.isInvisible()) tracked = true;
                         }
                         if (IncomingClient.limits().maxSpread() == 1 && cloudTicks >= 40) {
