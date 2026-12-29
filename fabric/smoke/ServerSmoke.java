@@ -24,16 +24,22 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
     private int stage;
     private BlockPos launcher;
     private long startTick;
-    private boolean flew;
+    private boolean flew, denied;
 
     private void exercise(MinecraftServer server) {
         if (shooter == null || stage == 5) return;
         var world = shooter.level();
         var rockets = world.getEntities(Content.ROCKET, r -> true);
         var inventory = shooter.getInventory();
-        if (stage == 0 && shooter.getCooldowns().isOnCooldown(shooter.getMainHandItem())) {
+        if (stage == 0 && !denied && shooter.getCooldowns().isOnCooldown(shooter.getMainHandItem())) {
             if (!rockets.isEmpty() || FireGrad.available(inventory) != 80) throw new AssertionError("Unauthorized shot");
             System.out.println("INCOMING_SMOKE_DENIED");
+            denied = true;
+        } else if (stage == 0 && denied && !shooter.getCooldowns().isOnCooldown(shooter.getMainHandItem())) {
+            // A client with a slow frame can process several cooldown ticks in one frame.
+            // Signal the next click only after the server is ready to accept it.
+            if (!rockets.isEmpty() || FireGrad.available(inventory) != 80) throw new AssertionError("Premature payment");
+            System.out.println("INCOMING_SMOKE_COOLDOWN_EXPIRED");
             server.getGameRules().set(WorldRules.EVERYONE, true, server);
             server.getGameRules().set(WorldRules.SPREAD, 0, server);
             stage++;
