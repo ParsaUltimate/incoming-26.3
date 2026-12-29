@@ -13,6 +13,7 @@ import net.minecraft.util.LightCoordsUtil;
 import ua.zentix.incoming.Strike;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
+import ua.zentix.incoming.nuclear.model.StemDust;
 
 /** Surface mesh of the shared plume model. Render submissions retain no world or mutable entity state. */
 final class CloudRenderer extends EntityRenderer<Strike, CloudRenderer.State> {
@@ -30,7 +31,10 @@ final class CloudRenderer extends EntityRenderer<Strike, CloudRenderer.State> {
         double t = (e.flightAge() + delta) / 20.0;
         int kt = Math.max(1, e.yieldKt());
         boolean surface = !e.airBurst();
-        s.shape = MushroomModel.shape(t, kt, 0, surface, Math.max(0, t * 340), null);
+        double height = surface ? 0 : 24;
+        // The original dust model computes its table off the rendering thread on first use.
+        var dust = StemDust.ready(kt, height, surface, StemDust.CLEAR);
+        s.shape = MushroomModel.shape(t, kt, height, surface, Math.max(0, t * 340), dust);
         // The model has no geometry before ignition or after dissipation. States may be reused.
         if (s.shape == null) {
             s.opacity = 0;
