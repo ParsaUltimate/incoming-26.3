@@ -21,6 +21,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.guidance.Orbit;
+import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.guidance.Homing;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.strike.Loadout;
@@ -37,6 +38,9 @@ public final class Strike extends Entity {
     private Vec3 origin, target;
     private Vec3 velocity = Vec3.ZERO;
     private UUID owner, track;
+    private Route route = Route.direct();
+    void route(Route value) { route = value; }
+    int leg() { return route.index(); }
     private int age, delay, duration, dropTick;
     private boolean air, detached;
     private final FlightController steering = new FlightController(0, 0);
@@ -163,6 +167,19 @@ public final class Strike extends Entity {
             return;
         }
         if (getType() == Content.SAM_SHOT) { pursue(w); return; }
+        if (!route.finished()) {
+            boolean bomber = getType() == Content.BOMBER;
+            route.update(position(), bomber ? 13 : 5);
+            if (!route.finished()) {
+                if (getType() == Content.LOITER) duration++;
+                var wp = route.current();
+                double altitude = bomber ? origin.y : Math.max(origin.y,target.y) + (getType() == Content.MISSILE ? 12 : 45);
+                var goal = new Vec3(wp.x, altitude, wp.z);
+                double speed = bomber ? 12 : getType() == Content.MISSILE ? 4 : 2.1;
+                moveTo(w,position().add(goal.subtract(position()).normalize().scale(speed)),!bomber);
+                return;
+            }
+        }
         if (getType() == Content.BOMBER) { carrier(w); return; }
         if (getType() == Content.BOMB) { fall(w); return; }
         if (getType() == Content.BALLISTIC) {
@@ -188,7 +205,7 @@ public final class Strike extends Entity {
             moveTo(w, position().add(steering.forward().scale(1.6)), true);
             return;
         }
-        if (age > duration + 4800) { discard(); return; }
+        if (age > duration + 18000) { discard(); return; }
         // Climb into the cruise corridor. A short shot transitions directly to its diving leg.
         boolean terminal = loiter && age > duration || d < (missile ? 64 : 42);
         double speed = terminal ? (loiter ? 4 : missile ? 5 : 3) : missile ? 4 : 2.1;
@@ -218,6 +235,7 @@ public final class Strike extends Entity {
         Vec3 horizontal = target.subtract(position()).horizontal();
         Vec3 step = horizontal.normalize().scale(12);
         if (horizontal.length() <= 145) {
+            entityData.set(RELEASE, age);
             Strike bomb = new Strike(Content.BOMB, w);
             bomb.setup(position().add(0, -4, 0), target, owner, 0, yieldKt(), false);
             bomb.duration = Math.max(12, (int) Math.ceil(horizontal.length() / 10));
@@ -313,6 +331,7 @@ public final class Strike extends Entity {
 
     @Override protected void addAdditionalSaveData(ValueOutput out) {
         if (origin == null || target == null) return;
+        if (!route.finished()) out.store("route", net.minecraft.nbt.CompoundTag.CODEC, route.save());
         out.store("origin", Vec3.CODEC, origin);
         out.store("target", Vec3.CODEC, target);
         out.store("velocity", Vec3.CODEC, velocity);
@@ -326,6 +345,7 @@ public final class Strike extends Entity {
         out.putBoolean("air", air);
     }
     @Override protected void readAdditionalSaveData(ValueInput in) {
+        route = in.read("route", net.minecraft.nbt.CompoundTag.CODEC).map(Route::load).orElseGet(Route::direct);
         origin = in.read("origin", Vec3.CODEC).orElse(null);
         target = in.read("target", Vec3.CODEC).orElse(null);
         velocity = in.read("velocity", Vec3.CODEC).orElse(Vec3.ZERO);

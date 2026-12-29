@@ -19,7 +19,7 @@ final class RangeProbe {
     private final Vec3 start = new Vec3(8.5, 235, 8.5);
     private final Vec3 aim = Vec3.atCenterOf(site);
     private int ticks;
-    private boolean launched, returned, restored;
+    private boolean launched, returned, restored, turned;
 
     void register() {
         ServerLifecycleEvents.SERVER_STARTED.register(s -> {
@@ -44,7 +44,9 @@ final class RangeProbe {
                 for (var p : BlockPos.betweenClosed(site.offset(-4,-2,-4), site.offset(4,0,4)))
                     w.setBlockAndUpdate(p, Blocks.GLASS.defaultBlockState());
                 var order = Loadout.DEFAULT.withWeapon(WeaponType.MISSILE).withCount(1).withSpread(0);
-                if (Orders.launch(w, start, aim, order, UUID.randomUUID(), null) == 0)
+                var route = new ua.zentix.incoming.strike.Waypoints(java.util.List.of(
+                        new Vec3(256,0,136), new Vec3(768,0,136)));
+                if (Orders.launch(w, start, aim, order, UUID.randomUUID(), null, false, route) == 0)
                     throw new AssertionError("Launch rejected");
                 launched = true;
             } else if (ledger.size() == 1) {
@@ -62,6 +64,10 @@ final class RangeProbe {
             restored = true;
             System.out.println("INCOMING_RANGE_RELOADED");
         }
+        if (ledger.size() == 1 && !turned) {
+            var data = ledger.snapshot().getFirst();
+            turned = data.getCompoundOrEmpty("route").getIntOr("next",0) == 1;
+        }
         for (var e : w.getEntities(Content.MISSILE, r -> true)) {
             if (e.getX() < 960) continue;
             try {
@@ -72,8 +78,9 @@ final class RangeProbe {
         }
         if (returned && restored && ledger.size() == 0 && w.getEntities(Content.MISSILE, r -> true).isEmpty()) {
             if (!w.getBlockState(site).isAir()) throw new AssertionError("Target survived");
+            if (!turned) throw new AssertionError("Route did not survive restart");
             ExposureProbe.verify(w);
-            System.out.println("INCOMING_RANGE_IMPACT distance=1024 uuid=true corridor=false remaining=0 ticks=" + ticks);
+            System.out.println("INCOMING_RANGE_IMPACT distance=1024 uuid=true waypoints=2 corridor=false remaining=0 ticks=" + ticks);
             server.halt(false);
         }
     }

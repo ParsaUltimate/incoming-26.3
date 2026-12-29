@@ -33,7 +33,7 @@ dependencies {
 def shared = file('../mod/src')
 def pkg = 'ua/zentix/incoming/'
 def models = ['nuclear/model/*.java', 'nuclear/NukeClock.java', 'nuclear/radiation/RadiationDose.java', 'nuclear/radiation/GeigerFormat.java', 'sound/*.java', 'entity/FlightPhase.java',
-              'strike/ThrustCurve.java', 'strike/Article.java', 'guidance/Ballistics.java', 'guidance/Orbit.java', 'guidance/Homing.java', 'util/Wind.java', 'util/Stability.java', 'strike/Loadout.java', 'strike/TargetMode.java',
+              'strike/Waypoints.java', 'strike/ThrustCurve.java', 'strike/Article.java', 'guidance/Ballistics.java', 'guidance/Orbit.java', 'guidance/Homing.java', 'util/Wind.java', 'util/Stability.java', 'strike/Loadout.java', 'strike/TargetMode.java',
               'net/LodBatchFlow.java', 'grid/Districts.java', 'warhead/BreachModel.java',
               'util/StandardAtmosphere.java', 'util/Visibility.java', 'util/noise/FastNoiseLite.java']
 compileJava.source(fileTree(new File(shared, 'main/java')) {
@@ -41,7 +41,7 @@ compileJava.source(fileTree(new File(shared, 'main/java')) {
 })
 compileTestJava.source(fileTree(new File(shared, 'test/java')) {
     ['nuclear/model/*Test.java', 'nuclear/NukeClockTest.java', 'sound/*Test.java', 'util/WindTest.java', 'util/AirTest.java', 'guidance/BallisticsTest.java', 'guidance/OrbitTest.java', 'guidance/HomingTest.java', 'grid/DistrictsTest.java',
-     'net/LodBatchFlowTest.java', 'strike/LoadoutTest.java'].each { include pkg + it }
+     'net/LodBatchFlowTest.java', 'strike/LoadoutTest.java', 'strike/WaypointsTest.java', 'guidance/Route*Test.java'].each { include pkg + it }
     // These fixtures require the world material registry, client exposure or full weapon specs.
     ['BlastDamage', 'FlashLight', 'FuelFireball', 'FuelPool', 'HobBlast', 'PulseIgnition'].each {
         exclude pkg + "nuclear/model/${it}Test.java"

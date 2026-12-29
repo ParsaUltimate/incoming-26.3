@@ -65,8 +65,9 @@ public final class ClientSmoke implements ClientModInitializer {
                     && IncomingClient.limits().maxSalvo() == 7 && ClientPlayNetworking.canSend(SetLoadout.TYPE)) {
                 if (pair) {
                     int stage = IncomingClient.limits().maxSpread();
+                    if (ticks % 100 == 0) System.out.println("INCOMING_PAIR_STAGE " + stage);
                     if (stage != 120 && stage != 121) return;
-                    var choice = client.player.getMainHandItem().get(Content.LOADOUT);
+                    var choice = client.player.getMainHandItem().getOrDefault(Content.LOADOUT, Loadout.DEFAULT);
                     if (choice == null) return;
                     boolean lead = choice.weapon() == WeaponType.NUKE;
                     int time = ++pairTicks;
@@ -76,6 +77,7 @@ public final class ClientSmoke implements ClientModInitializer {
                         System.out.println("INCOMING_PAIR_REVIEW " + time);
                     }
                     if (stage == 120 && !lead && time % 20 == 0) {
+                        System.out.println("INCOMING_PAIR_CONFIRM " + time);
                         ClientPlayNetworking.send(new ua.zentix.incoming.SecondKey());
                     }
                     if (stage == 121) {

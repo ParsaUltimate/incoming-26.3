@@ -16,6 +16,8 @@ import ua.zentix.incoming.Content;
 import ua.zentix.incoming.MapShot;
 import ua.zentix.incoming.Survey;
 import ua.zentix.incoming.strike.Loadout;
+import ua.zentix.incoming.strike.Waypoints;
+import net.minecraft.world.phys.Vec3;
 
 /** North-up, sampled once on open and when zoom changes. No world requests for missing columns. */
 final class TargetMap extends Screen {
@@ -23,6 +25,7 @@ final class TargetMap extends Screen {
     private final int[] colors = new int[SIZE * SIZE];
     private final BlockPos[] surface = new BlockPos[SIZE * SIZE];
     private int step = 2, cell, left, top, selected = -1;
+    private final java.util.List<Vec3> points = new java.util.ArrayList<>();
     private int panX, panZ;
     private BlockPos survey;
     private int pendingTicks;
@@ -74,8 +77,18 @@ final class TargetMap extends Screen {
 
     @Override public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
         int x = (int) e.x() - left, z = (int) e.y() - top;
+        if (e.button() == InputConstants.MOUSE_BUTTON_RIGHT && !points.isEmpty()) {
+            points.removeLast();
+            return true;
+        }
         if (e.button() != InputConstants.MOUSE_BUTTON_LEFT || x < 0 || z < 0 || x >= SIZE * cell || z >= SIZE * cell) {
             return super.mouseClicked(e, doubleClick);
+        }
+        if (e.hasShiftDown() && minecraft.player != null && !order.nuclear() && order.weapon().spec().route().waypoints()) {
+            if (points.size() < Waypoints.MAX) points.add(new Vec3(
+                    minecraft.player.getBlockX() + panX + (x / cell - SIZE / 2) * step + 0.5, 0,
+                    minecraft.player.getBlockZ() + panZ + (z / cell - SIZE / 2) * step + 0.5));
+            return true;
         }
         selected = z / cell * SIZE + x / cell;
         fire.active = surface[selected] != null;
@@ -91,6 +104,11 @@ final class TargetMap extends Screen {
     }
 
     @Override public boolean keyPressed(KeyEvent key) {
+        if (key.key() == InputConstants.KEY_SPACE) {
+            panX = panZ = 0;
+            sample();
+            return true;
+        }
         int dx = key.key() == InputConstants.KEY_RIGHT ? 1 : key.key() == InputConstants.KEY_LEFT ? -1 : 0;
         int dz = key.key() == InputConstants.KEY_DOWN ? 1 : key.key() == InputConstants.KEY_UP ? -1 : 0;
         if (dx != 0 || dz != 0) {
@@ -118,7 +136,11 @@ final class TargetMap extends Screen {
 
     private void fire() {
         if (!fire.active || selected < 0 || surface[selected] == null || !ClientPlayNetworking.canSend(MapShot.TYPE)) return;
-        ClientPlayNetworking.send(new MapShot(order.weapon(), surface[selected]));
+        var shot = new MapShot(order.weapon(), surface[selected]);
+        if (points.isEmpty()) ClientPlayNetworking.send(shot);
+        else if (ClientPlayNetworking.canSend(MapShot.Routed.TYPE))
+            ClientPlayNetworking.send(new MapShot.Routed(shot, new Waypoints(points)));
+        else return;
         onClose();
     }
 
@@ -133,6 +155,22 @@ final class TargetMap extends Screen {
             g.fill(a, b, a + cell, b + cell, colors[i]);
         }
         int px = SIZE / 2 - Math.round((float) panX / step), pz = SIZE / 2 - Math.round((float) panZ / step);
+        if (minecraft.player != null) {
+            int x0 = px, z0 = pz;
+            for (int i = 0; i < points.size(); i++) {
+                var point = points.get(i);
+                int x1 = px + (int) Math.round((point.x - minecraft.player.getBlockX() - 0.5) / step);
+                int z1 = pz + (int) Math.round((point.z - minecraft.player.getBlockZ() - 0.5) / step);
+                leg(g,x0,z0,x1,z1);
+                if (x1 >= 0 && z1 >= 0 && x1 < SIZE && z1 < SIZE) {
+                    mark(g,z1*SIZE+x1,0xfff4c56c);
+                    g.centeredText(font, Component.literal(Integer.toString(i + 1)), left+x1*cell+cell/2,top+z1*cell-11,-1);
+                }
+                x0 = x1;
+                z0 = z1;
+            }
+            if (fire.active) leg(g,x0,z0,selected % SIZE,selected / SIZE);
+        }
         if (px >= 0 && pz >= 0 && px < SIZE && pz < SIZE) mark(g, pz * SIZE + px, 0xffffffff);
         if (survey != null) {
             mark(g, selected, 0xfff5be53);
@@ -147,6 +185,15 @@ final class TargetMap extends Screen {
         } else {
             g.centeredText(font, Component.translatable("incoming.fabric.map", step),
                     width / 2, top + SIZE * cell + 6, -1);
+        }
+    }
+
+    private void leg(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1) {
+        int steps = Math.clamp(Math.max(Math.abs(x1-x0),Math.abs(y1-y0)) * cell / 3,1,256);
+        for (int i=0; i<=steps; i++) {
+            int x = (x0*cell) + (x1-x0)*cell*i/steps + cell/2;
+            int y = (y0*cell) + (y1-y0)*cell*i/steps + cell/2;
+            if (x>=0 && x<SIZE*cell && y>=0 && y<SIZE*cell) g.fill(left+x,top+y,left+x+1,top+y+1,0xfff4c56c);
         }
     }
 

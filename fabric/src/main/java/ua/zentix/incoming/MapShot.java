@@ -16,6 +16,13 @@ public record MapShot(WeaponType weapon, BlockPos column) implements CustomPacke
             WeaponType.STREAM_CODEC, MapShot::weapon, BlockPos.STREAM_CODEC, MapShot::column, MapShot::new);
     @Override public Type<MapShot> type() { return TYPE; }
 
+    public record Routed(MapShot shot, ua.zentix.incoming.strike.Waypoints via) implements CustomPacketPayload {
+        public static final Type<Routed> TYPE = new Type<>(Incoming.id("route"));
+        public static final StreamCodec<ByteBuf, Routed> CODEC = StreamCodec.composite(
+                MapShot.CODEC, Routed::shot, ua.zentix.incoming.strike.Waypoints.STREAM_CODEC, Routed::via, Routed::new);
+        @Override public Type<Routed> type() { return TYPE; }
+    }
+
     Vec3 target(ServerPlayer p) {
         var w = p.level();
         int x = column.getX(), z = column.getZ();

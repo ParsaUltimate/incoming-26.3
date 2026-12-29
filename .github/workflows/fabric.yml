@@ -39,8 +39,8 @@ jobs:
         env:
           INCOMING_TEST_EULA: ${{ github.event.pull_request.number == 1 && 'accepted' || '' }}
         run: |
+          if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --pair; fi
           ./smoke/run.sh
           if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --salvo; fi
           if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --range; fi
           if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --weapons; fi
-          if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --pair; fi

@@ -35,13 +35,15 @@ final class PairProbe {
             w.setBlockAndUpdate(new BlockPos(6 + players * 2,245,8),Blocks.STONE.defaultBlockState());
             p.teleportTo(6.5 + players * 2,246,8.5);
             if (players == 2) {
-                server.getGameRules().set(WorldRules.SPREAD,120,server);
+
                 System.out.println("INCOMING_PAIR_CONNECTED clients=2");
             }
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (players != 2) return;
-            if (++elapsed > 2200) throw new AssertionError("No second-key response");
+            // JOIN runs before all listeners have sent initial limits. Signal both clients after admission.
+            if (++elapsed == 20) server.getGameRules().set(WorldRules.SPREAD,120,server);
+            if (elapsed > 2200) throw new AssertionError("No second-key response");
             var orders = server.overworld().getEntities(Content.BALLISTIC, r -> true);
             if (orders.size() > 1) throw new AssertionError("Duplicate order");
             if (orders.isEmpty()) {
