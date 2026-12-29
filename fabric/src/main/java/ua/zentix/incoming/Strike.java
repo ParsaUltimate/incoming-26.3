@@ -51,6 +51,7 @@ public final class Strike extends Entity {
     public int yieldKt() { return entityData.get(YIELD); }
     public int releaseAge() { return flightAge() - entityData.get(RELEASE); }
     public boolean airBurst() { return entityData.get(AIR); }
+    UUID tracking() { return track; }
     public UUID owner() { return owner; }
     public Vec3 aim() { return target; }
     public boolean airborne() { return !isInvisible() && getType() != Content.BURST; }
@@ -296,14 +297,7 @@ public final class Strike extends Entity {
                 || !w.getWorldBorder().isWithinBounds(BlockPos.containing(at))) { discard(); return; }
         if (getType() == Content.BOMB) {
             sound(w, ModSounds.BOMB_IMPACT);
-            BlockPos p = BlockPos.containing(at.add(0, -0.1, 0));
-            for (int i = 0; i < 8; i++) {
-                var block = w.getBlockState(p);
-                if (block.isAir() || block.getDestroySpeed(w, p) < 0 || block.getDestroySpeed(w, p) >= 50) break;
-                if (w.getGameRules().get(WorldRules.DESTRUCTION)) w.destroyBlock(p, false, this, 512);
-                p = p.below();
-            }
-            at = Vec3.atCenterOf(p);
+            at = BunkerPath.resolve(w, at, this);
         }
         if (yieldKt() > 0) {
             if (w.getGameRules().get(WorldRules.NUCLEAR)) {

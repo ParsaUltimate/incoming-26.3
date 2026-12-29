@@ -74,6 +74,12 @@ PY
     printf 'server-ip=127.0.0.1\nserver-port=%s\nonline-mode=false\nwhite-list=false\nenforce-secure-profile=false\nview-distance=3\nsimulation-distance=3\npause-when-empty-seconds=-1\n' "$port" >run/server.properties
     touch run/await-client
     if [[ ${1:-} == --pair ]]; then
+        # Populate Loom's shared cache before two clients request the same objects.
+        for attempt in 1 2 3; do
+            if timeout 6m ./gradlew downloadAssets --console=plain; then break; fi
+            if [[ $attempt == 3 ]]; then exit 1; fi
+            sleep 5
+        done
         touch run/pair-only ../client/run/pair-only
         cp -R ../client ../peer
         echo "tasks.named('runClient') { args '--username', 'FirstPilot' }" >>../client/build.gradle

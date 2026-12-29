@@ -218,7 +218,10 @@ public final class Device extends BlockEntity implements WorldlyContainer {
         contacts = targets.size();
         if (rails == 0 || targets.isEmpty() || !w.getBlockState(pos.above()).isAir()
                 || !w.getBlockState(pos.above(2)).isAir()) return;
-        var hostile = targets.stream().filter(s -> s.getType() != Content.BALLISTIC && s.getType() != Content.BOMB)
+        var engaged = new java.util.HashSet<UUID>();
+        for (var shot : w.getEntitiesOfClass(Strike.class, new AABB(pos).inflate(256),
+                s -> s.getType() == Content.SAM_SHOT && s.tracking() != null)) engaged.add(shot.tracking());
+        var hostile = targets.stream().filter(s -> !engaged.contains(s.getUUID())).filter(s -> s.getType() != Content.BALLISTIC && s.getType() != Content.BOMB)
                 .min(Comparator.comparingDouble(s -> s.distanceToSqr(from))).orElse(null);
         if (hostile == null || !w.addFreshEntity(Strike.intercept(w, from, hostile, owner))) return;
         rails--;

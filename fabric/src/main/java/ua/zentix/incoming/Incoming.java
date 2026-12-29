@@ -16,6 +16,7 @@ public final class Incoming implements ModInitializer {
     @Override
     public void onInitialize() {
         Content.initialize();
+        BunkerPath.initialize();
         VirtualFlights.initialize();
         NuclearHistory.initialize();
         Survey.initialize();

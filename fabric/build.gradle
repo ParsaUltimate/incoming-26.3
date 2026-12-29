@@ -34,14 +34,15 @@ def shared = file('../mod/src')
 def pkg = 'ua/zentix/incoming/'
 def models = ['nuclear/model/*.java', 'nuclear/NukeClock.java', 'nuclear/radiation/RadiationDose.java', 'nuclear/radiation/GeigerFormat.java', 'sound/*.java', 'entity/FlightPhase.java',
               'strike/Waypoints.java', 'strike/ThrustCurve.java', 'strike/Article.java', 'guidance/Ballistics.java', 'guidance/Orbit.java', 'guidance/Homing.java', 'util/Wind.java', 'util/Stability.java', 'strike/Loadout.java', 'strike/TargetMode.java',
-              'net/LodBatchFlow.java', 'grid/Districts.java', 'warhead/BreachModel.java',
+              'net/LodBatchFlow.java', 'grid/Districts.java', 'warhead/Penetration.java', 'warhead/MaterialPath.java', 'warhead/BuriedBlast.java', 'warhead/BunkerImpact.java', 'warhead/BunkerCover.java', 'warhead/FragmentModel.java', 'warhead/BreachModel.java',
               'util/StandardAtmosphere.java', 'util/Visibility.java', 'util/noise/FastNoiseLite.java']
 compileJava.source(fileTree(new File(shared, 'main/java')) {
     models.each { include pkg + it }
 })
 compileTestJava.source(fileTree(new File(shared, 'test/java')) {
     ['nuclear/model/*Test.java', 'nuclear/NukeClockTest.java', 'sound/*Test.java', 'util/WindTest.java', 'util/AirTest.java', 'guidance/BallisticsTest.java', 'guidance/OrbitTest.java', 'guidance/HomingTest.java', 'grid/DistrictsTest.java',
-     'net/LodBatchFlowTest.java', 'strike/LoadoutTest.java', 'strike/WaypointsTest.java', 'guidance/Route*Test.java'].each { include pkg + it }
+     'net/LodBatchFlowTest.java', 'strike/LoadoutTest.java', 'strike/WaypointsTest.java', 'guidance/Route*Test.java',
+     'warhead/PenetrationTest.java', 'warhead/MaterialPathTest.java', 'warhead/BuriedBlastTest.java', 'warhead/BunkerCoverTest.java', 'warhead/FragmentModelTest.java', 'warhead/BreachModelTest.java'].each { include pkg + it }
     // These fixtures require the world material registry, client exposure or full weapon specs.
     ['BlastDamage', 'FlashLight', 'FuelFireball', 'FuelPool', 'HobBlast', 'PulseIgnition'].each {
         exclude pkg + "nuclear/model/${it}Test.java"
@@ -58,7 +59,7 @@ processResources {
                 'assets/incoming/models/weapon/*.obj', 'assets/incoming/textures/**', 'assets/incoming/models/item/**',
                 'assets/incoming/models/block/*.json', 'assets/incoming/blockstates/trinitite.json', 'assets/incoming/blockstates/sam.json',
                 'assets/incoming/blockstates/fixed_launcher.json', 'assets/incoming/blockstates/substation.json',
-                'data/incoming/loot_table/blocks/*.json', 'data/incoming/damage_type/**'
+                'data/incoming/loot_table/blocks/*.json', 'data/incoming/damage_type/**', 'data/incoming/data_maps/block/penetration.json'
     }
     from(new File(shared, 'main/resources/assets/incoming/textures/fx/particle')) {
         include 'smoke_*.png', 'fire_*.png', 'fireball_*.png', 'spark.png', 'flash.png', 'ring.png'
