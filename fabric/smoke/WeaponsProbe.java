@@ -113,6 +113,7 @@ final class WeaponsProbe {
             }
             System.out.println("INCOMING_WEAPONS_COMMANDS queued=2 cleared=true");
             verifyKeys(server, w);
+            clinical(w);
             System.out.println("INCOMING_WEAPONS_COMPLETE");
             server.halt(false);
         }
@@ -308,5 +309,69 @@ final class WeaponsProbe {
         lancet.discard();
         System.out.println("INCOMING_WEAPONS_DIVE foreign=false owner=true replay=false");
         System.out.println("INCOMING_WEAPONS_KEYS self=false distant=false stale=false nearby=true replay=false delay=1800");
+    }
+
+    /** Exercise effect registration, actual attribute callbacks and the vanilla milk consume effect. */
+    private static void clinical(net.minecraft.server.level.ServerLevel w) {
+        var patient = net.fabricmc.fabric.api.entity.FakePlayer.get(w,
+                new com.mojang.authlib.GameProfile(UUID.randomUUID(), "DoseTest"));
+        patient.snapTo(8.5, 250, 8.5);
+        var eye = patient.getEyePosition();
+        var flash = new ExposureWork.Pulse(eye.add(0, 0, 25), 1, true, 20000, null, 104, 0,
+                new java.util.ArrayDeque<>());
+        var wall = BlockPos.containing(eye).south(3);
+        for (var pos : BlockPos.betweenClosed(wall.offset(-3, -3, 0), wall.offset(3, 3, 1)))
+            w.setBlockAndUpdate(pos, Blocks.IRON_BLOCK.defaultBlockState());
+        double behind = ua.zentix.incoming.nuclear.radiation.Shielding.prompt(w, eye, flash.at());
+        var rules = w.getServer().getGameRules();
+        rules.set(WorldRules.RADIATION, false, w.getServer());
+        flash.expose(w, patient);
+        if (Illness.dose(patient).doseGy() != 0) throw new AssertionError("Disabled player radiation");
+        rules.set(WorldRules.RADIATION, true, w.getServer());
+        flash.expose(w, patient);
+        if (patient.hasEffect(Illness.BURNS)) throw new AssertionError("Thermal ray crossed the wall");
+        for (var pos : BlockPos.betweenClosed(wall.offset(-3, -3, 0), wall.offset(3, 3, 1)))
+            w.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        double clear = ua.zentix.incoming.nuclear.radiation.Shielding.prompt(w, eye, flash.at());
+        float first = Illness.dose(patient).doseGy();
+        flash.expose(w, patient);
+        if (behind >= 0.4 * clear || Illness.dose(patient).doseGy() <= first * 2 || !patient.hasEffect(Illness.BURNS))
+            throw new AssertionError("Flash and shielding " + behind + " " + clear + " " + Illness.dose(patient));
+        if (patient.getMaxHealth() > 1.01f) throw new AssertionError("Burn cap " + patient.getMaxHealth());
+        var milk = net.minecraft.world.item.consume_effects.ClearAllStatusEffectsConsumeEffect.INSTANCE;
+        patient.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SPEED, 80));
+        milk.apply(w, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.MILK_BUCKET), patient);
+        if (!patient.hasEffect(Illness.BURNS) || patient.hasEffect(net.minecraft.world.effect.MobEffects.SPEED))
+            throw new AssertionError("Milk cleared the wrong effects");
+        patient.removeEffect(Illness.BURNS);
+        if (patient.getMaxHealth() != 20) throw new AssertionError("Permanent burn cap");
+        // Pick an exposure whose shared course is in the manifest stage at this instant.
+        long now = ua.zentix.incoming.util.WorldClock.ticks(w);
+        float amount = (float)(50 * Math.pow(36000.0 / (1.4 * now), 2.0 / 3.0));
+        var dose = new ua.zentix.incoming.nuclear.radiation.RadiationDose(amount, 0, 0, 0);
+        ((net.fabricmc.fabric.api.attachment.v1.AttachmentTarget)patient).setAttached(Fallout.DOSE, dose);
+        Illness.sickness(w, patient, dose);
+        patient.setHealth(4);
+        patient.heal(3);
+        var marker = patient.getEffect(Illness.RADIATION_SICKNESS);
+        if (marker == null || marker.getAmplifier() != 2 || patient.getMaxHealth() != 10 || patient.getHealth() != 4)
+            throw new AssertionError("Manifest stage " + marker + " cap=" + patient.getMaxHealth() + " hp=" + patient.getHealth());
+        milk.apply(w, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.MILK_BUCKET), patient);
+        if (!patient.hasEffect(Illness.RADIATION_SICKNESS)) throw new AssertionError("Milk cleared illness");
+        var cow = net.minecraft.world.entity.EntityTypes.COW.create(w, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        var undead = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(w, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        if (cow == null || undead == null || Illness.affectsMob(undead)) throw new AssertionError("Mob categories");
+        Illness.addDose(cow, amount, 0);
+        if (!cow.hasEffect(Illness.RADIATION_SICKNESS) || !Illness.tickMob(w, cow) || cow.getMaxHealth() >= 10)
+            throw new AssertionError("Mob illness");
+        var history = NuclearHistory.get(w);
+        rules.set(WorldRules.BLACK_RAIN, false, w.getServer());
+        history.record(w, wall, 1, false);
+        rules.set(WorldRules.BLACK_RAIN, true, w.getServer());
+        var dry = new NuclearHistory.Event(history.events.getLast().save());
+        if (dry.blackRain) throw new AssertionError("Black rain changed after save");
+        history.clear();
+        System.out.println("INCOMING_WEAPONS_EXPOSURE behind=" + behind + " clear=" + clear
+                + " burnCap=1 recovery=true milk=true manifest=true healingBlocked=true mob=true undead=false rules=true");
     }
 }

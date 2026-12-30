@@ -27,6 +27,7 @@ final class NuclearHistory extends SavedData {
     static final double LIFETIME = 7 * 24 * 3600;
     final List<Event> events = new ArrayList<>();
     private int next;
+    final ExposureWork exposure = new ExposureWork();
 
     private NuclearHistory() {}
     private NuclearHistory(List<CompoundTag> tags) {
@@ -47,6 +48,7 @@ final class NuclearHistory extends SavedData {
         var soil = !state.getFluidState().isEmpty() ? CraterModel.Soil.WET :
                 state.getDestroySpeed(w, at.below()) >= 1.5 ? CraterModel.Soil.ROCK : CraterModel.Soil.DRY;
         var e = new Event(at, Math.max(1, yield), air, soil, wind, w.getGameTime(), ua.zentix.incoming.util.WorldClock.ticks(w));
+        e.blackRain = w.getGameRules().get(WorldRules.BLACK_RAIN);
         if (w.getGameRules().get(WorldRules.DESTRUCTION)) e.plan();
         events.add(e);
         setDirty();
@@ -54,6 +56,7 @@ final class NuclearHistory extends SavedData {
 
     void clear() {
         events.clear();
+        exposure.clear();
         setDirty();
     }
 
@@ -65,13 +68,15 @@ final class NuclearHistory extends SavedData {
         long now = w.getGameTime();
         if (now % 20 == 0) {
             for (var e : events) e.update(now, ua.zentix.incoming.util.WorldClock.ticks(w));
-            for (var p : w.players()) if (p.isAlive() && !p.isSpectator()) Fallout.tick(p, this);
+            if (w.getGameRules().get(WorldRules.RADIATION))
+                for (var p : w.players()) if (p.isAlive() && !p.isSpectator()) Fallout.tick(p, this);
             if (!events.isEmpty()) {
                 events.removeIf(e -> e.seconds >= LIFETIME);
                 setDirty();
             }
         }
-        if (events.isEmpty()) return;
+        if (events.isEmpty()) { exposure.clear(); return; }
+        exposure.tick(w, this);
         long until = System.nanoTime() + 2_000_000;
         int work = 0, scans = 0, idle = 0;
         while (work < 192 && scans < 64 && idle < events.size() && System.nanoTime() < until) {
@@ -110,7 +115,8 @@ final class NuclearHistory extends SavedData {
         final Wind wind;
         final long born;
         long anchor;
-        double seconds, previous;
+        boolean blackRain = true;
+        double seconds, previous, lastMobPass;
         final FalloutModel field;
         final BlackRainModel rain;
         final ForestBlowdown.Curve conifer, deciduous;
@@ -157,9 +163,11 @@ final class NuclearHistory extends SavedData {
             tag.putLong("born", born);
             tag.putLong("anchor", anchor);
             tag.putDouble("seconds", seconds);
+            tag.putDouble("mob_pass", lastMobPass);
             tag.putDouble("direction", wind.direction());
             tag.putDouble("wind", wind.speed());
             tag.putInt("kt", kt);
+            tag.putBoolean("black_rain", blackRain);
             tag.putBoolean("air", air);
             tag.putString("soil", soil.name());
             int[] tasks = new int[3 * queue.size()];
@@ -179,6 +187,8 @@ final class NuclearHistory extends SavedData {
                     new Wind(tag.getDoubleOr("direction",0), tag.getDoubleOr("wind",0)),
                     tag.getLongOr("born",0), tag.getLongOr("anchor",0));
             previous = seconds = tag.getDoubleOr("seconds",0);
+            blackRain = tag.getBooleanOr("black_rain", true);
+            lastMobPass = tag.getDoubleOr("mob_pass", seconds);
             int[] tasks = tag.getIntArray("work").orElseGet(() -> new int[0]);
             for (int i = 0; i + 2 < tasks.length; i += 3) {
                 var job = new ChunkWork(tasks[i], tasks[i+1], tasks[i+2]);

@@ -40,6 +40,12 @@ final class WorldRules {
             .buildAndRegister(Incoming.id("block_damage"));
     static final GameRule<Boolean> NUCLEAR = GameRuleBuilder.forBoolean(false)
             .buildAndRegister(Incoming.id("nuclear_enabled"));
+    static final GameRule<Boolean> RADIATION = GameRuleBuilder.forBoolean(true)
+            .buildAndRegister(Incoming.id("nuke_radiation"));
+    static final GameRule<Boolean> MOB_RADIATION = GameRuleBuilder.forBoolean(true)
+            .buildAndRegister(Incoming.id("nuke_mob_radiation"));
+    static final GameRule<Boolean> BLACK_RAIN = GameRuleBuilder.forBoolean(true)
+            .buildAndRegister(Incoming.id("nuke_black_rain"));
     static final GameRule<Boolean> WARNINGS = GameRuleBuilder.forBoolean(true)
             .buildAndRegister(Incoming.id("early_warning"));
     static final GameRule<Boolean> EVERYONE = GameRuleBuilder.forBoolean(false)

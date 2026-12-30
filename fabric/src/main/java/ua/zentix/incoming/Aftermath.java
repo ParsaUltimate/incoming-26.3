@@ -17,6 +17,7 @@ final class Aftermath {
         var center = burst.blockPosition();
         int radius = (int) Math.ceil(CraterModel.radius(burst.yieldKt(), CraterModel.Soil.DRY));
         if (age == 1) NuclearHistory.get(w).record(w, center, burst.yieldKt(), air);
+        if (age == 1) NuclearHistory.get(w).exposure.pulse(w, burst, air);
         if (age == 1 && FireGrad.loaded(w, burst.position(), burst.position(), 16)) {
             if (w.getGameRules().get(WorldRules.DESTRUCTION)) GridNetwork.nuclear(w, burst, air);
             w.explode(burst, burst.getX(), burst.getY(), burst.getZ(), 7, Strike.fires(w), Strike.damageMode(w));
@@ -38,7 +39,7 @@ final class Aftermath {
                 float damage = (float) (Math.min(30, Math.sqrt(pressure)) * (clear ? 1 : 0.1));
                 e.hurtServer(w, w.damageSources().explosion(burst, burst), damage);
                 if (!clear) continue;
-                if (Strike.fires(w)) e.igniteForSeconds(4);
+                if (Strike.fires(w) && !e.hasEffect(Illness.BURNS)) e.igniteForSeconds(4);
                 e.push(delta.normalize().add(0, 0.3, 0).scale(1.6 * (1 - range / (radius * 2.5))));
                 if (e instanceof net.minecraft.server.level.ServerPlayer player) {
                     player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(e));

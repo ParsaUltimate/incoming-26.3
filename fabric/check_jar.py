@@ -3,6 +3,9 @@ import json
 import sys
 from zipfile import ZipFile
 
+if len(sys.argv) != 2:
+    sys.exit("Pass exactly one Fabric JAR. Run a clean build if older versions are still present.")
+
 with ZipFile(sys.argv[1]) as jar:
     names = set(jar.namelist())
     metadata = json.loads(jar.read('fabric.mod.json'))
@@ -10,9 +13,9 @@ with ZipFile(sys.argv[1]) as jar:
     assert metadata['depends']['minecraft'] == '=26.3'
     assert '$' not in metadata['version']
     for mixin in metadata['mixins']:
-        assert mixin['environment'] == 'client'
+        assert mixin['environment'] in ('client', '*')
         config = json.loads(jar.read(mixin['config']))
-        for cls in config['client']:
+        for cls in config['client' if mixin['environment']=='client' else 'mixins']:
             assert (config['package'] + '.' + cls).replace('.', '/') + '.class' in names, cls
     for side in ['main', 'client']:
         for entry in metadata['entrypoints'][side]:
@@ -54,6 +57,9 @@ with ZipFile(sys.argv[1]) as jar:
             assert jar.read('assets/incoming/textures/particle/' + sprite.split(':')[1] + '.png').startswith(b'\x89PNG')
     for stage in ("vsh", "fsh"):
         assert jar.read("assets/incoming/shaders/core/plume." + stage).startswith(b"#version 330")
+    assert jar.read('assets/incoming/shaders/core/fuel_smoke.fsh').startswith(b'#version 330')
+    for name in ('burns', 'radiation_sickness'):
+        assert jar.read(f'assets/incoming/textures/mob_effect/{name}.png').startswith(b'\x89PNG')
     sounds = json.loads(jar.read('assets/incoming/sounds.json'))
     for event in sounds.values():
         for entry in event['sounds']:

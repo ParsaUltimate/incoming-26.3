@@ -16,17 +16,21 @@ import ua.zentix.incoming.client.mixin.RenderTypeAccess;
 /** Ray entry faces for the original MushroomModel ring, dome, rising column and ground skirt. */
 final class PlumeVolume {
     private static RenderType volume;
-    private static final int[][] FACES = {{0,2,6,4}, {1,5,7,3}, {0,4,5,1}, {2,3,7,6}, {0,1,3,2}, {4,6,7,5}};
+    static final int[][] FACES = {{0,2,6,4}, {1,5,7,3}, {0,4,5,1}, {2,3,7,6}, {0,1,3,2}, {4,6,7,5}};
 
     private PlumeVolume() {}
     static boolean enabled() { return volume != null; }
 
     static void initialize() {
         if (Boolean.getBoolean("incoming.meshClouds")) return;
+        volume = pipeline("plume");
+    }
+
+    static RenderType pipeline(String name) {
         var base = RenderPipelines.ENTITY_TRANSLUCENT_EMISSIVE;
-        var id = Incoming.id("core/plume");
-        var pipeline = RenderPipeline.builder().withLocation(Incoming.id("pipeline/plume"))
-                .withVertexShader(id).withFragmentShader(id)
+        var id = Incoming.id("core/" + name);
+        var pipeline = RenderPipeline.builder().withLocation(Incoming.id("pipeline/" + name))
+                .withVertexShader(Incoming.id("core/plume")).withFragmentShader(id)
                 .withVertexBinding(0, base.getVertexFormatBinding(0))
                 .withPrimitiveTopology(base.getPrimitiveTopology())
                 .withColorTargetState(base.getColorTargetStates().getFirst())
@@ -34,7 +38,7 @@ final class PlumeVolume {
                 .withCull(false);
         for (var layout : base.getBindGroupLayouts()) pipeline.withBindGroupLayout(layout);
         var registered = PipelineAccess.incomingRegister(pipeline.build());
-        volume = RenderTypeAccess.incomingCreate("incoming_plume", RenderSetup.builder(registered)
+        return RenderTypeAccess.incomingCreate("incoming_" + name, RenderSetup.builder(registered)
                 .withTexture("Sampler0", net.minecraft.resources.Identifier.withDefaultNamespace("textures/block/white_concrete.png"))
                 .useOverlay().sortOnUpload().createRenderSetup());
     }

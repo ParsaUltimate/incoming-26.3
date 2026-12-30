@@ -51,3 +51,11 @@ For conventional Shahed, Lancet, cruise missile or B-2 orders without linked lau
 Use `/incoming help` and `/incoming clear`. Players can recall their own conventional aircraft and missiles. Operators can clear active and virtual flights, bursts, fallout history and pending damage. Clearing never repairs terrain. Operators can use `/incoming give`, `/incoming drone at 8 201 24` or `/incoming salvo grad 3 0 look`. Conventional command launches bypass ammunition costs. Nuclear strikes require the designator. The `incoming:blast_fires` game rule enables vanilla explosion ignition when block damage is enabled. It defaults to false.
 
 With block damage and blast fires enabled, Shahed and conventional cruise impacts can spill burning fuel. Flames can return until the fuel runs out. Cover a burning cell with a solid block to smother it. Operator clear stops tracked fuel fires. Fire that spread to other blocks can keep burning. Nuclear pressure can break several exposed layers of glass or masonry. The reduced lightning flash option also disables the nuclear screen flash.
+
+## Burns, radiation and smoke
+
+A nuclear flash can cause Burns. Equipment, water and fire resistance affect the outcome. A severe burn limits maximum health and can lead to shock. Healing follows world time. Radiation Sickness can appear after a delay, disappear from view during an early interval and progress to weakness and reduced health. Milk cures neither injury. An overhead block can stop black rain while radiation still reaches you from nearby ground. Creative mode skips these injuries.
+
+Three world rules default to true. `incoming:nuke_radiation` controls player exposure. `incoming:nuke_mob_radiation` controls delayed illness in susceptible mobs. Turning this off can still cause immediate damage to mobs. `incoming:nuke_black_rain` affects new detonations. These rules do not erase existing doses.
+
+Fuel fires produce wind-blown volume smoke. Smoke already in the air can linger after the fire goes out. The JVM option `-Dincoming.meshClouds=true` also replaces fuel smoke with particles.

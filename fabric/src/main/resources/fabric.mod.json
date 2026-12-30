@@ -16,7 +16,7 @@
     "main": ["ua.zentix.incoming.Incoming"],
     "client": ["ua.zentix.incoming.client.IncomingClient"]
   },
-  "mixins": [{"config": "incoming.client.mixins.json", "environment": "client"}],
+  "mixins": [{"config": "incoming.common.mixins.json", "environment": "*"}, {"config": "incoming.client.mixins.json", "environment": "client"}],
   "depends": {
     "fabricloader": ">=0.20.1",
     "fabric-api": ">=0.170.0",

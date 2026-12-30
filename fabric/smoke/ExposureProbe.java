@@ -44,13 +44,24 @@ final class ExposureProbe {
         a.removeAttached(Fallout.DOSE);
         for (int i = 6; i < 10; i++) w.setBlockAndUpdate(CENTER.above(i),Blocks.STONE.defaultBlockState());
         Fallout.tick(p,history);
+        var roof = a.getAttachedOrElse(Fallout.DOSE, RadiationDose.NONE);
+        // A narrow roof stops rain immediately. Ground shine still arrives from the sides.
+        if (roof.contamination() != 0 || roof.doseGy() <= 0 || roof.doseGy() >= open.doseGy())
+            throw new AssertionError("Rain or lateral exposure " + roof + " open=" + open);
+        a.removeAttached(Fallout.DOSE);
+        for (var pos : BlockPos.betweenClosed(CENTER.offset(-2,0,-2), CENTER.offset(2,6,2))) {
+            if (pos.getX() == CENTER.getX() && pos.getZ() == CENTER.getZ()
+                    && pos.getY() >= CENTER.getY()+2 && pos.getY() <= CENTER.getY()+4) continue;
+            w.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+        }
+        Fallout.tick(p,history);
         var covered = a.getAttachedOrElse(Fallout.DOSE, RadiationDose.NONE);
-        if (covered.contamination() > 0 || covered.doseGy() >= open.doseGy() / 10)
+        if (covered.contamination() > 0 || covered.doseGy() >= Math.min(roof.doseGy(), open.doseGy() / 10))
             throw new AssertionError("Shielding " + covered);
         var washed = Fallout.step(open,1,0,0,1,0.01,1,false,true,false);
         if (washed.contamination() >= open.contamination() || washed.doseGy() < open.doseGy())
             throw new AssertionError("Water should remove dust, not accumulated dose");
         System.out.println("INCOMING_HISTORY_RESTORED depth=" + e.depth + " queued=" + e.queue.size()
-                + " exposed=" + open.doseGy() + " shielded=" + covered.doseGy() + " washed=true");
+                + " exposed=" + open.doseGy() + " roof=" + roof.doseGy() + " shielded=" + covered.doseGy() + " washed=true");
     }
 }

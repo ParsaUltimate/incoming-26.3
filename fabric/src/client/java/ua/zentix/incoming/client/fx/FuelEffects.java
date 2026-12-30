@@ -1,6 +1,8 @@
 package ua.zentix.incoming.client.fx;
 
 import java.util.HashMap;
+import ua.zentix.incoming.client.SmokeVolume;
+import ua.zentix.incoming.client.fx.smoke.History;
 import java.util.Map;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -20,6 +22,14 @@ public final class FuelEffects {
     private final Map<Integer, Burn> active = new HashMap<>();
 
     public void initialize() {
+        var smoke = new SmokeVolume();
+        smoke.initialize(target -> {
+            for (var source : active.values()) {
+                if (source.level != Minecraft.getInstance().level) continue;
+                var p = source.burn;
+                target.append(p.centre(), p.law(), source.start, source.history);
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(FuelFire.TYPE, (packet, context) -> {
             var level = context.client().level;
             if (level == null || packet.cells().isEmpty()) return;
@@ -41,36 +51,48 @@ public final class FuelEffects {
         final ClientLevel level;
         final long start;
         final FuelBurn burn;
+        final History history = new History(1024);
         Crackle sound;
+        double lastFire;
 
         Burn(ClientLevel level, long start, FuelBurn burn) {
             this.level = level;
             this.start = start;
             this.burn = burn;
+            // Late joiners still see the plume emitted before the first packet.
+            history.record(0, 1);
+            lastFire = Math.max(0, (level.getGameTime() - start) / 20.0);
         }
 
         boolean advance(Minecraft mc) {
             var camera = mc.getCameraEntity();
             double t = (level.getGameTime() - start) / 20.0;
-            if (level != mc.level || camera == null || t >= burn.law.seconds() || burn.live().isEmpty()) {
+            if (level != mc.level || camera == null) {
                 if (sound != null) sound.finish();
                 return false;
             }
+            if (t < 0) return true;
+            double share = burn.share(t);
+            history.record(t, share);
+            if (share <= 0) {
+                if (sound != null) sound.finish();
+                return SmokeVolume.enabled() && t - lastFire < SmokeVolume.TAIL_SECONDS;
+            }
+            lastFire = t;
             double distance = burn.centre().distanceTo(camera.position());
             if (sound == null && t >= distance / 340 && distance < 128) {
                 sound = new Crackle(this);
                 mc.getSoundManager().play(sound);
             }
-            if (t < 0 || distance > 192) return true;
+            if (distance > 192) return true;
             var wind = Wind.at(level.getGameTime());
-            double share = burn.share(t);
             for (var cell : burn.live()) {
                 if (level.getRandom().nextDouble() > share * 0.35) continue;
                 double x = cell.getX() + level.getRandom().nextDouble();
                 double z = cell.getZ() + level.getRandom().nextDouble();
                 double up = Math.min(0.4, 0.03 * burn.law.flame());
                 level.addParticle(Content.FIRE, x, cell.getY() + 0.45, z, 0, up, 0);
-                level.addParticle(Content.SMOKE, x, cell.getY() + 1, z, wind.x() * 0.05, up, wind.z() * 0.05);
+                if (!SmokeVolume.enabled()) level.addParticle(Content.SMOKE, x, cell.getY() + 1, z, wind.x() * 0.05, up, wind.z() * 0.05);
             }
             return true;
         }
