@@ -24,7 +24,13 @@ final class WorldRules {
             .buildAndRegister(Incoming.id("sam_reload_seconds"));
     static final GameRule<Boolean> FIRES = GameRuleBuilder.forBoolean(false)
             .buildAndRegister(Incoming.id("blast_fires"));
-    static final GameRule<Integer> OUTAGE = GameRuleBuilder.forInteger(1200).range(60, 72000)
+    static final GameRule<Integer> GRID_RADIUS = GameRuleBuilder.forInteger(512).range(16, 4096)
+            .buildAndRegister(Incoming.id("grid_node_radius"));
+    static final GameRule<Integer> GRID_SPEED = GameRuleBuilder.forInteger(60).range(1, 10000)
+            .buildAndRegister(Incoming.id("grid_cascade_speed"));
+    static final GameRule<Integer> GRID_SPREAD = GameRuleBuilder.forInteger(90).range(0, 3600)
+            .buildAndRegister(Incoming.id("grid_restore_spread_seconds"));
+    static final GameRule<Integer> OUTAGE = GameRuleBuilder.forInteger(18000).range(0, 12096000)
             .buildAndRegister(Incoming.id("outage_ticks"));
     static final GameRule<Integer> LOITER = GameRuleBuilder.forInteger(25).range(0, 600)
             .buildAndRegister(Incoming.id("loiter_seconds"));

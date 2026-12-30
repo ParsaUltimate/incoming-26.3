@@ -43,6 +43,9 @@ if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
         touch run/weapons-only
         echo 'pause-when-empty-seconds=-1' >>run/server.properties
         timeout 7m ./gradlew runServer --console=plain | tee first.log
+        grep -F INCOMING_WEAPONS_SMOTHER first.log
+        grep -F INCOMING_WEAPONS_MATERIALS first.log
+        grep -F INCOMING_WEAPONS_GRID_COMMANDS first.log
         grep -F INCOMING_WEAPONS_COMPLETE first.log
         exit 0
     fi

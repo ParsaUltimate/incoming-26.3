@@ -20,7 +20,6 @@ import net.minecraft.server.permissions.Permissions;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,7 +27,6 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import ua.zentix.incoming.grid.Districts;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.WeaponType;
@@ -45,8 +43,6 @@ public final class Device extends BlockEntity implements WorldlyContainer {
     private Loadout mission;
     private long ready;
     private int contacts;
-    private int scan;
-    private boolean restoring;
 
     Device(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -177,7 +173,11 @@ public final class Device extends BlockEntity implements WorldlyContainer {
     void tick(ServerLevel w, BlockState state) {
         var pos = getBlockPos();
         if (state.getBlock() == Content.GRID) {
-            if (!state.getValue(POWERED)) gridTick(w, state);
+            boolean powered = !GridNetwork.dark(w, pos);
+            if (powered != state.getValue(POWERED)) {
+                w.setBlockAndUpdate(pos, state.setValue(POWERED, powered));
+                w.playSound(null, pos, powered ? ModSounds.GRID_POWER_UP : ModSounds.GRID_FAIL, SoundSource.BLOCKS, 1, 1);
+            }
         } else if (state.getBlock() == Content.LAUNCHER) {
             boolean signal = w.hasNeighborSignal(pos);
             if (signal == state.getValue(TRIGGERED)) return;
@@ -243,6 +243,11 @@ public final class Device extends BlockEntity implements WorldlyContainer {
 
     static void blackout(ServerLevel w, Vec3 at, int radius) {
         if (!w.getGameRules().get(WorldRules.DESTRUCTION)) return;
+        var grid = ua.zentix.incoming.grid.PowerGrid.get(w);
+        for (var marker : grid.nodes()) {
+            var center = Vec3.atCenterOf(marker.pos());
+            if (center.distanceToSqr(at) <= radius * radius) GridNetwork.trip(w, center, marker.radius(), marker.id());
+        }
         int cx = BlockPos.containing(at).getX() >> 4, cz = BlockPos.containing(at).getZ() >> 4;
         int span = (radius + 15) / 16;
         for (int x = cx - span; x <= cx + span; x++) for (int z = cz - span; z <= cz + span; z++) {
@@ -252,37 +257,7 @@ public final class Device extends BlockEntity implements WorldlyContainer {
                 if (!(entity instanceof Device node) || node.getBlockState().getBlock() != Content.GRID) continue;
                 var pos = node.getBlockPos();
                 if (at.distanceToSqr(Vec3.atCenterOf(pos)) > radius * radius) continue;
-                node.ready = w.getGameTime() + w.getGameRules().get(WorldRules.OUTAGE);
-                node.scan = 0;
-                node.setChanged();
-                w.setBlockAndUpdate(pos, node.getBlockState().setValue(POWERED, false));
-                w.playSound(null, pos, ModSounds.GRID_FAIL, SoundSource.BLOCKS, 1, 1);
-            }
-        }
-    }
-
-    private void gridTick(ServerLevel w, BlockState state) {
-        var center = getBlockPos();
-        boolean restore = w.getGameTime() >= ready;
-        if (restore != restoring) { scan = 0; restoring = restore; }
-        long district = Districts.of(center.getX() >> 4, center.getZ() >> 4);
-        // A bounded scan of the local district. Recheck the real signal on restoration.
-        int width = 33, cells = width * width * 13;
-        for (int i = 0; i < 512 && scan < cells; i++, scan++) {
-            var pos = center.offset(scan % width - 16, scan / (width * width) - 6, scan / width % width - 16);
-            int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
-            var chunk = w.getChunkSource().getChunkNow(cx, cz);
-            if (chunk == null) continue;
-            var lamp = chunk.getBlockState(pos);
-            if (lamp.getBlock() != Blocks.REDSTONE_LAMP || Districts.of(cx, cz) != district) continue;
-            boolean lit = restore && w.hasNeighborSignal(pos);
-            if (lamp.getValue(LIT) != lit) w.setBlockAndUpdate(pos, lamp.setValue(LIT, lit));
-        }
-        if (scan == cells) {
-            scan = 0;
-            if (restore) {
-                w.setBlockAndUpdate(center, state.setValue(POWERED, true));
-                w.playSound(null, center, ModSounds.GRID_POWER_UP, SoundSource.BLOCKS, 1, 1);
+                GridNetwork.trip(w, Vec3.atCenterOf(pos), w.getGameRules().get(WorldRules.GRID_RADIUS));
             }
         }
     }

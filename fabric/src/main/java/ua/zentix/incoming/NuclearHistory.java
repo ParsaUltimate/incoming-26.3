@@ -14,6 +14,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 import ua.zentix.incoming.nuclear.NukeClock;
 import ua.zentix.incoming.nuclear.model.BlackRainModel;
 import ua.zentix.incoming.nuclear.model.CraterModel;
+import ua.zentix.incoming.nuclear.model.ForestBlowdown;
 import ua.zentix.incoming.nuclear.model.FalloutModel;
 import ua.zentix.incoming.util.Wind;
 
@@ -112,11 +113,14 @@ final class NuclearHistory extends SavedData {
         double seconds, previous;
         final FalloutModel field;
         final BlackRainModel rain;
+        final ForestBlowdown.Curve conifer, deciduous;
         final ArrayDeque<ChunkWork> queue = new ArrayDeque<>();
 
         Event(BlockPos at, int kt, boolean air, CraterModel.Soil soil, Wind wind, long born, long anchor) {
             this.at = at;
             this.kt = kt;
+            conifer = ForestBlowdown.curve(kt, true);
+            deciduous = ForestBlowdown.curve(kt, false);
             this.air = air;
             this.soil = soil;
             this.wind = wind;

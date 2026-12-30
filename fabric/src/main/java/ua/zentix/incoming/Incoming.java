@@ -16,9 +16,17 @@ public final class Incoming implements ModInitializer {
     @Override
     public void onInitialize() {
         Content.initialize();
+        GridLights.initialize();
+        GridNetwork.initialize();
         BunkerPath.initialize();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(
+                server -> ua.zentix.incoming.nuclear.world.BlockResponse.clearCache());
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.END_DATA_PACK_RELOAD.register(
+                (server, resources, success) -> ua.zentix.incoming.nuclear.world.BlockResponse.clearCache());
         VirtualFlights.initialize();
         NuclearHistory.initialize();
+        PayloadTypeRegistry.clientboundPlay().register(FuelFire.TYPE, FuelFire.CODEC);
+        FuelFires.initialize();
         Survey.initialize();
         var keys = new SecondKey.Queue();
         keys.initialize();

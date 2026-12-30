@@ -31,6 +31,8 @@ public enum WeaponType implements StringRepresentable {
     /** Lancet-style loitering munition: circles above target, dives on command or loiter timeout. */
     LOITER(5, "loiter", WeaponSpec.LOITER);
 
+    public enum SirenKind { AIR_RAID, MISSILE, NUCLEAR }
+
     public static final Codec<WeaponType> CODEC = StringRepresentable.fromEnum(WeaponType::values);
     private static final IntFunction<WeaponType> BY_ID = ByIdMap.continuous(WeaponType::id, values(), ByIdMap.OutOfBoundsStrategy.CLAMP);
     /** By number; unknown number (old world, other version) gives nearest weapon rather than error. */

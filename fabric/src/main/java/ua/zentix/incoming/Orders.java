@@ -139,14 +139,7 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
     }
 
     static Item ammunition(WeaponType weapon) {
-        return switch (weapon) {
-            case DRONE -> Content.SHAHED;
-            case LOITER -> Content.LANCET;
-            case MISSILE -> Content.CRUISE_MISSILE;
-            case BUNKER -> Content.BUNKER_BUSTER;
-            case NUKE -> Content.ICBM;
-            case ROCKET -> Content.GRAD_ROCKETS;
-        };
+        return weapon.spec().munition().item().get();
     }
 
     static boolean shortage(ServerPlayer player, Item item, int required) {
@@ -199,13 +192,7 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
             if (sighted != null) strike.sight(sighted);
             if (!via.isEmpty()) strike.route(via.route(from).inLane((i - (order.count() - 1) * 0.5) * 2, 48, 96, aim));
             rounds.add(strike);
-            delay += switch (order.weapon()) {
-                case DRONE -> rng.nextIntBetweenInclusive(20, 40);
-                case MISSILE -> rng.nextIntBetweenInclusive(15, 30);
-                case LOITER -> rng.nextIntBetweenInclusive(40, 60);
-                case BUNKER -> rng.nextIntBetweenInclusive(60, 80);
-                default -> 200;
-            };
+            delay += order.weapon().spec().salvoGap(rng);
         }
         for (var round : rounds) {
             if (!world.addFreshEntity(round)) {

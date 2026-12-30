@@ -18,7 +18,7 @@ final class Aftermath {
         int radius = (int) Math.ceil(CraterModel.radius(burst.yieldKt(), CraterModel.Soil.DRY));
         if (age == 1) NuclearHistory.get(w).record(w, center, burst.yieldKt(), air);
         if (age == 1 && FireGrad.loaded(w, burst.position(), burst.position(), 16)) {
-            Device.blackout(w, burst.position(), 64);
+            if (w.getGameRules().get(WorldRules.DESTRUCTION)) GridNetwork.nuclear(w, burst, air);
             w.explode(burst, burst.getX(), burst.getY(), burst.getZ(), 7, Strike.fires(w), Strike.damageMode(w));
         }
         // The pressure front travels in shells. Query nearby living entities only while it is moving.

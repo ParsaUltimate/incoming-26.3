@@ -28,6 +28,7 @@ final class IncomingCommands {
                 ctx.getSource().sendSuccess(() -> Component.translatable("incoming.fabric.help"), false);
                 return 1;
             }));
+            root.then(GridCommand.build());
             root.then(Commands.literal("clear").executes(ctx -> clear(ctx.getSource(), keys)));
             root.then(Commands.literal("give").requires(IncomingCommands::operator)
                     .executes(ctx -> give(ctx.getSource(), List.of(ctx.getSource().getPlayerOrException())))
@@ -99,7 +100,10 @@ final class IncomingCommands {
         int parked = 0;
         var remove = new ArrayList<Entity>();
         for (var world : source.getServer().getAllLevels()) {
-            if (all) NuclearHistory.get(world).clear();
+            if (all) {
+                NuclearHistory.get(world).clear();
+                FuelFires.get(world).clear(world);
+            }
             parked += VirtualFlights.get(world).clear(world, all ? null : player.getUUID());
             for (var e : world.getAllEntities()) {
                 if (e instanceof GradRocket r && (all || player != null && player.getUUID().equals(r.owner()))) remove.add(e);

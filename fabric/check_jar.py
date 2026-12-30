@@ -36,7 +36,16 @@ with ZipFile(sys.argv[1]) as jar:
         if kind != "interceptor": assert jar.read(f"assets/incoming/models/weapon/{mesh}_lod1.obj")
         assert b'\nf ' in jar.read(f'assets/incoming/models/weapon/{mesh}.obj')
     assert jar.read('assets/incoming/textures/block/weapon/rocket.png').startswith(b'\x89PNG')
-    assert not any(path.endswith(('Smoke.class', 'SalvoProbe.class', 'WeaponsProbe.class')) for path in names)
+    # Smoke is a production plume material. Reject all test entrypoints and nested helpers.
+    probes = {'ClientSmoke', 'ServerSmoke', 'SalvoProbe', 'WeaponsProbe', 'ExposureProbe', 'RangeProbe', 'PairProbe'}
+    for path in names:
+        if path.endswith('.class'):
+            assert path.rsplit('/', 1)[-1].split('$')[0].removesuffix('.class') not in probes, path
+    assert 'ua/zentix/incoming/client/fx/plume/Smoke.class' in names
+    assert len([n for n in names if n.startswith('assets/incoming/blockstates/unlit_') and n.endswith('.json')]) == 19
+    for name in ['nuke_fragile', 'nuke_ground', 'nuke_masonry', 'nuke_plants', 'pulse_grass', 'pulse_dry', 'pulse_fabric']:
+        values = json.loads(jar.read(f'data/incoming/tags/block/{name}.json'))['values']
+        assert values and '#minecraft:tall_flowers' not in values
     assert jar.read('assets/incoming/models/weapon/sam_pack.obj')
     assert jar.read('assets/incoming/textures/block/weapon/sam.png')
     for effect in ['fire', 'fireball', 'spark', 'flash', 'smoke', 'ring']:

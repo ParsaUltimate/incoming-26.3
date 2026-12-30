@@ -356,7 +356,9 @@ public final class Strike extends Entity {
             float power = getType() == Content.LOITER ? 2 : getType() == Content.DRONE ? 3 : getType() == Content.MISSILE ? 5 : 6;
             Impact.send(w, at, power);
             Device.blackout(w, at, 18);
-            w.explode(this, at.x, at.y, at.z, power, fires(w), damageMode(w));
+            boolean fuel = getType() == Content.DRONE || getType() == Content.MISSILE;
+            w.explode(this, at.x, at.y, at.z, power, !fuel && fires(w), damageMode(w));
+            if (fuel) FuelFires.impact(w, at, getType() == Content.DRONE ? WeaponType.DRONE : WeaponType.MISSILE);
         }
         discard();
     }

@@ -94,6 +94,17 @@ final class WeaponsProbe {
         flying = false;
         if (++index == weapons.size()) {
             var source = server.createCommandSourceStack().withPosition(from);
+            var grid = ua.zentix.incoming.grid.PowerGrid.get(w);
+            server.getCommands().performPrefixedCommand(source, "incoming grid node add 12 220 12 512");
+            var node = grid.nodeAt(new BlockPos(12, 220, 12));
+            if (node == null) throw new AssertionError("Node creation");
+            server.getCommands().performPrefixedCommand(source, "incoming grid node knockout " + node.id());
+            if (grid.downOutage(node.id(), ua.zentix.incoming.util.WorldClock.ticks(w)).isEmpty())
+                throw new AssertionError("Node outage");
+            server.getCommands().performPrefixedCommand(source, "incoming grid node remove " + node.id());
+            server.getCommands().performPrefixedCommand(source, "incoming grid restore");
+            if (grid.node(node.id()) != null || GridNetwork.dark(w, lamp)) throw new AssertionError("Grid restore");
+            System.out.println("INCOMING_WEAPONS_GRID_COMMANDS add=true knockout=true remove=true restore=true");
             server.getCommands().performPrefixedCommand(source, "incoming salvo shahed 2 0 at 8 201 24");
             if (w.getEntities(Content.DRONE, r -> true).size() != 2) throw new AssertionError("Command salvo");
             server.getCommands().performPrefixedCommand(source, "incoming clear");
@@ -104,6 +115,66 @@ final class WeaponsProbe {
             verifyKeys(server, w);
             System.out.println("INCOMING_WEAPONS_COMPLETE");
             server.halt(false);
+        }
+    }
+
+    private BlockPos hotCell;
+    private void fuel(MinecraftServer server, net.minecraft.server.level.ServerLevel w) {
+        var origin = new BlockPos(20, 221, 18);
+        var at = Vec3.atCenterOf(origin);
+        var fires = FuelFires.get(w);
+        if (defenseTicks == 2) {
+            for (var p : BlockPos.betweenClosed(origin.offset(-5, -1, -5), origin.offset(5, -1, 5)))
+                w.setBlockAndUpdate(p, Blocks.STONE.defaultBlockState());
+            FuelFires.impact(w, at, WeaponType.MISSILE);
+            if (!fires.isEmpty()) throw new AssertionError("Fire rule bypass");
+            server.getGameRules().set(WorldRules.FIRES, true, server);
+            FuelFires.impact(w, at, WeaponType.MISSILE);
+            int n = WeaponType.MISSILE.spec().pool().cells();
+            if (fires.cells().size() != n) throw new AssertionError("Fuel spill " + fires.cells().size());
+            var tag = FuelFires.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, fires).getOrThrow();
+            var copy = FuelFires.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, tag).getOrThrow();
+            if (!copy.state().equals(fires.state())) throw new AssertionError("Pool save");
+            var buf = io.netty.buffer.Unpooled.buffer();
+            try {
+                var packet = copy.state().getFirst();
+                FuelFire.CODEC.encode(buf, packet);
+                int bytes = buf.readableBytes();
+                if (!FuelFire.CODEC.decode(buf).equals(packet) || buf.isReadable()) throw new AssertionError("Fire packet");
+                System.out.println("INCOMING_WEAPONS_FUEL cells=" + n + " bytes=" + bytes + " saved=true");
+            } finally { buf.release(); }
+            hotCell = fires.cells().getFirst();
+        }
+        if (defenseTicks == 4) {
+            var test = new BlockPos(22, 249, 22);
+            var shield = test.below(4);
+            w.setBlockAndUpdate(shield, Blocks.OBSIDIAN.defaultBlockState());
+            for (int y = 0; y < 4; y++) w.setBlockAndUpdate(test.below(y), Blocks.GLASS.defaultBlockState());
+            w.setBlockAndUpdate(shield.below(), Blocks.GLASS.defaultBlockState());
+            var event = new NuclearHistory.Event(test.west(20), 10, true,
+                    ua.zentix.incoming.nuclear.model.CraterModel.Soil.DRY, ua.zentix.incoming.util.Wind.at(w.getGameTime()),
+                    w.getGameTime(), 0);
+            var work = new NuclearHistory.ChunkWork(1, 1, 6 * 16 + 6);
+            Ruins.process(w, event, work);
+            if (!w.getBlockState(test.below(3)).isAir() || !w.getBlockState(shield).is(Blocks.OBSIDIAN)
+                    || !w.getBlockState(shield.below()).is(Blocks.GLASS)) throw new AssertionError("Pressure shielding");
+            var response = ua.zentix.incoming.nuclear.world.BlockResponse.of(Blocks.GLASS.defaultBlockState());
+            if (response.thresholdPsi() != ua.zentix.incoming.nuclear.world.BlockResponse.FRAGILE_PSI)
+                throw new AssertionError("Glass tag");
+            System.out.println("INCOMING_WEAPONS_MATERIALS layers=4 stopped=true glassTag=true");
+        }
+        if (defenseTicks == 6) w.removeBlock(hotCell, false);
+        if (defenseTicks == 25) {
+            if (!w.getBlockState(hotCell).is(Blocks.FIRE) || fires.relights() == 0) throw new AssertionError("Relight");
+            w.setBlockAndUpdate(hotCell, Blocks.STONE.defaultBlockState());
+        }
+        if (defenseTicks == 30) {
+            if (fires.cells().contains(hotCell) || !w.getBlockState(hotCell).is(Blocks.STONE)) throw new AssertionError("Smother");
+            server.getGameRules().set(WorldRules.FIRES, false, server);
+        }
+        if (defenseTicks == 35) {
+            if (!fires.isEmpty()) throw new AssertionError("Fire cleanup");
+            System.out.println("INCOMING_WEAPONS_SMOTHER relit=true smothered=true cleanup=true");
         }
     }
 
@@ -128,12 +199,24 @@ final class WeaponsProbe {
             w.setBlockAndUpdate(lamp, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(
                     net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, true));
             server.getGameRules().set(WorldRules.OUTAGE, 60, server);
+            server.getGameRules().set(WorldRules.GRID_SPREAD, 0, server);
+            w.setBlockAndUpdate(lamp.above(20), Blocks.GLOWSTONE.defaultBlockState());
+            for (var entry : GridLights.PAIRS.entrySet()) {
+                for (var original : entry.getKey().getStateDefinition().getPossibleStates()) {
+                    var dark = entry.getValue().withPropertiesOf(original);
+                    if (dark.getLightEmission() != 0 || entry.getKey().withPropertiesOf(dark) != original) {
+                        throw new AssertionError("Grid light state " + original);
+                    }
+                }
+            }
             Device.blackout(w, Vec3.atCenterOf(station), 12);
         }
+        fuel(server, w);
         tracked |= !w.getEntities(Content.SAM_SHOT, r -> true).isEmpty();
         boolean powered = w.getBlockState(station).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED);
         boolean lit = w.getBlockState(lamp).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT);
-        down |= !powered && !lit;
+        down |= !powered && GridLights.isDark(w.getBlockState(lamp)) && w.getBlockState(lamp).getLightEmission() == 0
+                && GridLights.isDark(w.getBlockState(lamp.above(20)));
         if (defenseTicks == 3 && ((Device) w.getBlockEntity(radar)).onRails() != 1) {
             throw new AssertionError("SAM did not load a rail");
         }
@@ -158,9 +241,9 @@ final class WeaponsProbe {
             if (defenseTicks == 105) System.out.println("INCOMING_WEAPONS_RELOAD rails=2 stored=30");
         }
         if (defenseTicks == 110) {
-            if (!down || !powered || !lit) throw new AssertionError("Power transition failed");
-            System.out.println("INCOMING_WEAPONS_GRID down=true restored=true");
-            for (var pos : List.of(radar, station, lamp, lamp.below())) w.removeBlock(pos, false);
+            if (!down || !powered || !lit || !w.getBlockState(lamp).is(Blocks.REDSTONE_LAMP) || !w.getBlockState(lamp.above(20)).is(Blocks.GLOWSTONE)) throw new AssertionError("Power transition failed");
+            System.out.println("INCOMING_WEAPONS_GRID down=true restored=true pairs=" + GridLights.PAIRS.size() + " vertical=20");
+            for (var pos : List.of(radar, station, lamp, lamp.below(), lamp.above(20))) w.removeBlock(pos, false);
         }
     }
 

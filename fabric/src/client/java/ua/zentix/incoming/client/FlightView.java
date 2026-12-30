@@ -20,7 +20,6 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.Strike;
 import ua.zentix.incoming.SecondKey;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.sound.Noise;
 
@@ -72,10 +71,7 @@ final class FlightView {
             if (trailBudget > 0 && FlightEffects.trail(mc, entity)) trailBudget--;
             if (entity instanceof Strike strike) {
                 if (strike.getType() == Content.BURST) {
-                    if (!mc.options.hideLightningFlash().get() && strike.flightAge() >= 0 && strike.flightAge() < 40) {
-                        double b = FireballModel.brightness((strike.flightAge() + 1) / 20.0, Math.max(1, strike.yieldKt()));
-                        flash = Math.max(flash, (int) (155 * Math.clamp(b, 0, 1) / (1 + strike.distanceToSqr(mc.player) / 40000)));
-                    }
+                    flash = Math.max(flash, FlashView.opacity(mc, strike));
                     continue;
                 }
                 if (engines.size() < 16 && !engines.containsKey(strike)) {
