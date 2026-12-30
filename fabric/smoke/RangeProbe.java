@@ -19,6 +19,9 @@ final class RangeProbe {
     private final Vec3 start = new Vec3(8.5, 235, 8.5);
     private final Vec3 aim = Vec3.atCenterOf(site);
     private int ticks;
+    private final java.util.Set<UUID> rounds = new java.util.HashSet<>();
+    private final java.util.Set<UUID> arrived = new java.util.HashSet<>();
+    private boolean sawDrift;
     private boolean launched, returned, restored, turned;
 
     void register() {
@@ -60,6 +63,23 @@ final class RangeProbe {
             }
             return;
         }
+        if (!rounds.isEmpty()) {
+            var live = w.getEntities(Content.ROCKET, r -> rounds.contains(r.getUUID()));
+            if (w.getChunkSource().getChunkNow(0, 62) != null) throw new AssertionError("Grad corridor loaded");
+            for (var round : live) {
+                if (round.getZ() < 1600) continue;
+                if (round.position().subtract(round.approach()).horizontalDistance() <= 32) {
+                    arrived.add(round.getUUID());
+                    if (round.approach().distanceTo(round.aim()) > 16) sawDrift = true;
+                }
+            }
+            if (live.isEmpty() && ledger.size() == 0) {
+                if (!rounds.equals(arrived) || !sawDrift) throw new AssertionError("Grad arrivals " + arrived.size());
+                System.out.println("INCOMING_RANGE_GRAD rounds=8 arrived=8 drift=true corridor=false remaining=0");
+                server.halt(false);
+            }
+            return;
+        }
         if (ledger.size() == 1 && !restored) {
             restored = true;
             System.out.println("INCOMING_RANGE_RELOADED");
@@ -81,7 +101,14 @@ final class RangeProbe {
             if (!turned) throw new AssertionError("Route did not survive restart");
             ExposureProbe.verify(w);
             System.out.println("INCOMING_RANGE_IMPACT distance=1024 uuid=true waypoints=2 corridor=false remaining=0 ticks=" + ticks);
-            server.halt(false);
+            // Each round must rejoin simulation at its own wind- and dispersion-adjusted approach.
+            // A hit on one small platform is not a reliable assertion for an unguided volley.
+            for (int i = 0; i < 8; ++i) {
+                var round = GradRocket.queued(w, start, start.add(0, -10, 1984), 10 + 10 * i);
+                round.getRandom().setSeed(4000 + i);
+                rounds.add(round.getUUID());
+                if (!w.addFreshEntity(round)) throw new AssertionError("Grad queue failed");
+            }
         }
     }
 }

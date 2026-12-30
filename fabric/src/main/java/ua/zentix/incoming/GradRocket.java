@@ -36,6 +36,20 @@ public final class GradRocket extends Entity {
     private int delay, elapsed;
     private Air weather;
     private Ballistics.Path path;
+    private Vec3 approach;
+
+    // Dispersion and wind can move the descending round several chunks away from the selected column.
+    // Rebuild this derived point from the same saved initial conditions as the flight itself.
+    Vec3 approach() {
+        if (approach != null) return approach;
+        if (origin == null || target == null || initial == null || weather == null
+                || !origin.isFinite() || !target.isFinite() || !initial.isFinite()
+                || initial.lengthSqr() > 1024 || origin.distanceToSqr(target) > 2304 * 2304) return target;
+        path = Ballistics.fly(origin, initial, DRAG, Ballistics.Wind.of(weather), target.y - 64, 1200);
+        double landing = path.landing(target.y);
+        approach = path.at(Double.isFinite(landing) ? landing : path.ticks());
+        return approach;
+    }
 
     public GradRocket(EntityType<? extends GradRocket> type, Level level) {
         super(type, level);
@@ -94,7 +108,7 @@ public final class GradRocket extends Entity {
             discard();
             return;
         }
-        if (path == null) path = Ballistics.fly(origin, initial, DRAG, Ballistics.Wind.of(weather), target.y - 64, 1200);
+        if (path == null) approach();
         Vec3 next = path.at(++elapsed);
         Vec3 step = next.subtract(position());
         if (!next.isFinite() || step.lengthSqr() > 1024) {
@@ -168,5 +182,6 @@ public final class GradRocket extends Entity {
         weather = new Air(new Wind(in.getDoubleOr("direction", 0), in.getDoubleOr("wind", 0)),
                 in.getDoubleOr("stability", 3), 0.5);
         path = null;
+        approach = null;
     }
 }

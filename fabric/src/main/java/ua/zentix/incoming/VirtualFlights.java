@@ -129,7 +129,7 @@ final class VirtualFlights extends SavedData {
         while (remaining-- > 0) {
             if (first >= flights.size()) first = 0;
             Entity e = flights.get(first);
-            Vec3 aim = e instanceof GradRocket r ? r.aim() : ((Strike) e).aim();
+            Vec3 aim = e instanceof GradRocket r ? r.approach() : ((Strike) e).aim();
             boolean done = aim == null || !aim.isFinite() || w.getEntity(e.getUUID()) != null
                     || !w.getWorldBorder().isWithinBounds(BlockPos.containing(aim));
             if (!done) {

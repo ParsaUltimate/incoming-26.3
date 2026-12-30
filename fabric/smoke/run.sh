@@ -53,7 +53,11 @@ if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
         grep -E "INCOMING_SALVO_SAVED|INCOMING_RANGE_PARKED" first.log
         touch run/verify-reload
         timeout 7m ./gradlew runServer --console=plain | tee second.log
-        if [[ $1 == --range ]]; then grep -F INCOMING_RANGE_IMPACT second.log; exit 0; fi
+        if [[ $1 == --range ]]; then
+            grep -F INCOMING_RANGE_IMPACT second.log
+            grep -F INCOMING_RANGE_GRAD second.log
+            exit 0
+        fi
         grep -F INCOMING_SALVO_RESTORED second.log
         grep -F INCOMING_SALVO_CLEARED second.log
         exit 0
