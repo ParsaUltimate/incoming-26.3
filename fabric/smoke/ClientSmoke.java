@@ -25,7 +25,7 @@ public final class ClientSmoke implements ClientModInitializer {
     private boolean tracked;
     private int cloudTicks;
     private int mapTicks, cameraTicks;
-    private boolean testingMap;
+    private boolean testingMap, sawLancet;
     private boolean fired;
     private int titleTicks;
     private int editorTicks;
@@ -115,18 +115,28 @@ public final class ClientSmoke implements ClientModInitializer {
                             if (!ready) return;
                             System.out.println("INCOMING_SMOKE_MAP");
                         }
-                        if (++cameraTicks == 1 || cameraTicks == 10) {
-                            var key = net.minecraft.client.KeyMapping.get(ua.zentix.incoming.Incoming.CAMERA_KEY);
-                            net.minecraft.client.KeyMapping.click(key.getDefaultKey());
+                        // The earlier pad-launched Shahed can still be flying its full route.
+                        // N visits it (video or remote map), the Lancet, then the operator.
+                        if (++cameraTicks > 1 && cameraTicks % 5 != 1) return;
+                        if (cameraTicks > 1) {
+                            if (sawLancet) {
+                                if (FlightMonitor.active() || client.getCameraEntity() != client.player)
+                                    throw new AssertionError("Camera did not return");
+                                System.out.println("INCOMING_SMOKE_CAMERA");
+                                client.stop();
+                                return;
+                            }
+                            if (client.getCameraEntity().getType() == Content.LOITER) {
+                                sawLancet = true;
+                            } else if (cameraTicks != 6 || !FlightMonitor.active()
+                                    || !(FlightMonitor.mapped() || client.getCameraEntity().getType() == Content.DRONE)) {
+                                throw new AssertionError("Camera did not follow Lancet");
+                            } else {
+                                System.out.println("INCOMING_SMOKE_PRIOR_FLIGHT map=" + FlightMonitor.mapped());
+                            }
                         }
-                        if (cameraTicks == 6 && client.getCameraEntity().getType() != Content.LOITER) {
-                            throw new AssertionError("Camera did not follow Lancet");
-                        }
-                        if (cameraTicks == 14) {
-                            if (client.getCameraEntity() != client.player) throw new AssertionError("Camera did not return");
-                            System.out.println("INCOMING_SMOKE_CAMERA");
-                            client.stop();
-                        }
+                        var key = net.minecraft.client.KeyMapping.get(ua.zentix.incoming.Incoming.CAMERA_KEY);
+                        net.minecraft.client.KeyMapping.click(key.getDefaultKey());
                     }
                     return;
                 }

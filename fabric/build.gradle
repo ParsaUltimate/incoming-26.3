@@ -32,7 +32,7 @@ dependencies {
 // Keep both targets on the same implementation of the portable models.
 def shared = file('../mod/src')
 def pkg = 'ua/zentix/incoming/'
-def models = ['registry/ModTags.java', 'guidance/BombDrop.java', 'defense/InterceptorSpec.java',
+def models = ['registry/ModTags.java', 'util/GridWalk.java', 'util/Relief.java', 'guidance/Autopilot.java', 'guidance/Bearing.java', 'guidance/Corridor.java', 'guidance/Craft.java', 'guidance/DroneAutopilot.java', 'guidance/MissileAutopilot.java', 'guidance/ClimbOut.java', 'guidance/Dive.java', 'guidance/AltitudeHold.java', 'guidance/BombDrop.java', 'defense/InterceptorSpec.java',
               'nuclear/model/*.java', 'nuclear/NukeClock.java', 'nuclear/radiation/RadiationDose.java', 'nuclear/radiation/RetinaScars.java', 'nuclear/radiation/GeigerFormat.java', 'sound/*.java', 'entity/FlightPhase.java', 'entity/Launcher.java', 'entity/LauncherMount.java', 'entity/LaunchQueue.java', 'util/Local.java',
               'strike/Waypoints.java', 'strike/ThrustCurve.java', 'strike/Article.java', 'guidance/Ballistics.java', 'guidance/Orbit.java', 'guidance/Homing.java', 'util/Wind.java', 'util/Stability.java', 'strike/Loadout.java', 'strike/TargetMode.java',
               'net/LodBatchFlow.java', 'grid/Districts.java', 'grid/Outage.java', 'grid/Node.java', 'warhead/Penetration.java', 'warhead/MaterialPath.java', 'warhead/BuriedBlast.java', 'warhead/BunkerImpact.java', 'warhead/BunkerCover.java', 'warhead/FragmentModel.java', 'warhead/BreachModel.java',
@@ -58,10 +58,10 @@ sourceSets.test.compileClasspath += sourceSets.client.output
 sourceSets.test.runtimeClasspath += sourceSets.client.output
 
 compileTestJava.source(fileTree(new File(shared, 'test/java')) {
-    ['entity/LaunchQueueTest.java', 'strike/FlightScaleTest.java', 'strike/ThrustCurveTest.java', 'strike/WeaponSpecTest.java', 'strike/IcbmBoostTest.java',
-     'strike/SalvoLanesTest.java', 'guidance/BombDropTest.java', 'client/fx/smoke/FirePlumeTest.java', 'client/far/SightTest.java', 'client/nuclear/GlslFunction.java',
-     'nuclear/model/*Test.java', 'nuclear/NukeClockTest.java', 'sound/*Test.java', 'util/WindTest.java', 'util/AirTest.java', 'guidance/BallisticsTest.java', 'guidance/OrbitTest.java', 'guidance/HomingTest.java', 'grid/DistrictsTest.java', 'grid/PowerGridTest.java', 'grid/OutageTest.java',
-     'net/LodBatchFlowTest.java', 'strike/LoadoutTest.java', 'strike/WaypointsTest.java', 'guidance/Route*Test.java',
+    ['entity/LaunchQueueTest.java', 'strike/LaunchSiteTest.java', 'strike/FlightScaleTest.java', 'strike/ThrustCurveTest.java', 'strike/WeaponSpecTest.java', 'strike/IcbmBoostTest.java',
+     'strike/SalvoLanesTest.java', 'util/ReliefTest.java', 'guidance/*Test.java', 'client/fx/smoke/FirePlumeTest.java', 'client/far/SightTest.java', 'client/nuclear/GlslFunction.java',
+     'nuclear/model/*Test.java', 'nuclear/NukeClockTest.java', 'sound/*Test.java', 'util/WindTest.java', 'util/AirTest.java', 'grid/DistrictsTest.java', 'grid/PowerGridTest.java', 'grid/OutageTest.java',
+     'net/LodBatchFlowTest.java', 'strike/LoadoutTest.java', 'strike/WaypointsTest.java',
      'warhead/PenetrationTest.java', 'warhead/MaterialPathTest.java', 'warhead/BuriedBlastTest.java', 'warhead/BunkerCoverTest.java', 'warhead/FragmentModelTest.java', 'warhead/BreachModelTest.java'].each { include pkg + it }
 })
 test { useJUnitPlatform() }

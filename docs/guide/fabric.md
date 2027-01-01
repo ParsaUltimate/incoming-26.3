@@ -41,7 +41,11 @@ For conventional Shahed, Lancet, cruise missile or B-2 orders without linked lau
 
 ## Ground systems
 
-For a mobile launcher, leave flat, open ground to either side of your line of fire. The designator reuses a nearby trailer of the same type that belongs to you. A new rack takes two seconds to lift. It can turn between salvos. If there is no suitable loaded site, the shot can launch directly.
+Shahed and cruise missiles taking off from rails can fly away from the target first. They climb and follow a planned route before the final approach. Lancet circles in either direction. The configured hold time and orbit radius vary by up to 20%. Press **N** again to move from the map of an earlier flight to the next available camera.
+
+Operators can choose a launch area with `/incoming salvo grad 4 0 at 1032 225 240 from 1032 8`. The last two values are the launch X and Z. This may generate a large area around the site. Allow up to 30 seconds at normal tick speed for loading. A server restart preserves the order. Stay in the same dimension until firing begins. Use `/incoming clear` to cancel. Two different site chunks can be in use per dimension.
+
+For a mobile launcher, leave flat, open ground behind you and to either side. The designator reuses a nearby trailer of the same type that belongs to you. A new rack takes two seconds to lift. It can turn between salvos. If there is no suitable loaded site, the shot can launch directly.
 
 Use `/incoming clear` to cancel. The first round is spent as soon as the order is accepted. For a paid conventional salvo, later rounds still waiting on loaded launchers return to the online owner. Fixed launcher stock is excluded. Hitting a trailer removes it and can leave pending launches active.
 

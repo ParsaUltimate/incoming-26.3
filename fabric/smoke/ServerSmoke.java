@@ -122,6 +122,14 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
 
     @Override
     public void onInitializeServer() {
+        if (Files.exists(Path.of("incoming-smoke-only")) && Files.exists(Path.of("course-only"))) {
+            new RangeProbe().registerCourse();
+            return;
+        }
+        if (Files.exists(Path.of("incoming-smoke-only")) && Files.exists(Path.of("site-only"))) {
+            new RangeProbe().registerSite();
+            return;
+        }
         if (Files.exists(Path.of("incoming-smoke-only")) && Files.exists(Path.of("range-only"))) {
             new RangeProbe().register();
             return;
@@ -149,7 +157,7 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
             shooter = connection.player;
             var world = shooter.level();
             BlockPos base = new BlockPos(8, 245, 8);
-            for (var pad : BlockPos.betweenClosed(base.offset(-12,0,-6), base.offset(12,0,6)))
+            for (var pad : BlockPos.betweenClosed(base.offset(-16,0,-22), base.offset(16,0,6)))
                 world.setBlockAndUpdate(pad, Blocks.STONE.defaultBlockState());
             shooter.teleportTo(base.getX() + 0.5, 246, base.getZ() + 0.5);
             target = base.offset(0, 2, 24);

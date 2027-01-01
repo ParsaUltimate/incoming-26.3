@@ -76,7 +76,7 @@ public record FireGrad() implements CustomPacketPayload {
             return;
         }
         Vec3 origin = player.getEyePosition().add(0, 2, 0);
-        int delay = launch(level, player, origin, point, choice, LaunchSite.mobile(player, choice.weapon(), point), !player.isCreative());
+        int delay = launch(level, player, origin, point, choice, LaunchOrders.mobile(player, choice.weapon(), point), !player.isCreative());
         if (delay == 0) {
             player.sendOverlayMessage(Component.translatable("incoming.launch_failed"));
             return;

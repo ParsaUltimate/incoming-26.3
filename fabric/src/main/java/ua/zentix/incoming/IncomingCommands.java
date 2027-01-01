@@ -8,6 +8,8 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.coordinates.Coordinates;
+import net.minecraft.commands.arguments.coordinates.Vec2Argument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -49,9 +51,13 @@ final class IncomingCommands {
                 salvo.then(Commands.literal(name).then(Commands.argument("count", IntegerArgumentType.integer(1, Loadout.MAX_COUNT))
                         .then(Commands.argument("spread", IntegerArgumentType.integer(0, Loadout.MAX_SPREAD))
                                 .then(Commands.literal("look").executes(ctx ->
-                                        salvo(ctx, weapon, FireGrad.target(ctx.getSource().getPlayerOrException()))))
+                                        salvo(ctx, weapon, FireGrad.target(ctx.getSource().getPlayerOrException())))
+                                        .then(Commands.literal("from").then(Commands.argument("site", Vec2Argument.vec2())
+                                                .executes(ctx -> ordered(ctx, weapon, FireGrad.target(ctx.getSource().getPlayerOrException()))))))
                                 .then(Commands.literal("at").then(Commands.argument("pos", Vec3Argument.vec3())
-                                        .executes(ctx -> salvo(ctx, weapon, Vec3Argument.getVec3(ctx, "pos"))))))));
+                                        .executes(ctx -> salvo(ctx, weapon, Vec3Argument.getVec3(ctx, "pos")))
+                                        .then(Commands.literal("from").then(Commands.argument("site", Vec2Argument.vec2())
+                                                .executes(ctx -> ordered(ctx, weapon, Vec3Argument.getVec3(ctx, "pos"))))))))));
             }
             dispatcher.register(root.then(salvo));
         });
@@ -71,6 +77,23 @@ final class IncomingCommands {
     private static int salvo(CommandContext<CommandSourceStack> ctx, WeaponType weapon, Vec3 at) {
         return launch(ctx.getSource(), weapon, IntegerArgumentType.getInteger(ctx, "count"),
                 IntegerArgumentType.getInteger(ctx, "spread"), at);
+    }
+
+    private static int ordered(CommandContext<CommandSourceStack> ctx, WeaponType weapon, Vec3 target) {
+        var source = ctx.getSource();
+        var world = source.getLevel();
+        Vec3 pos = ctx.getArgument("site", Coordinates.class).getPosition(source);
+        var order = WorldRules.read(world.getGameRules()).clamp(Loadout.DEFAULT.withWeapon(weapon)
+                .withCount(IntegerArgumentType.getInteger(ctx, "count"))
+                .withSpread(IntegerArgumentType.getInteger(ctx, "spread")));
+        if (target != null && OrderedLaunches.get(world).offer(world, source.getPlayer(),
+                new Vec3(pos.x, 0, pos.z), target, order)) {
+            source.sendSuccess(() -> Component.translatable("incoming.salvo.started." + weapon.getSerializedName(),
+                    order.count(), order.spread()), true);
+            return order.count();
+        }
+        source.sendFailure(Component.translatable("incoming.launch_failed"));
+        return 0;
     }
 
     private static int launch(CommandSourceStack source, WeaponType weapon, int count, int spread, Vec3 at) {
@@ -101,6 +124,7 @@ final class IncomingCommands {
         var remove = new ArrayList<Entity>();
         for (var world : source.getServer().getAllLevels()) {
             if (all) {
+                parked += OrderedLaunches.get(world).clear(world);
                 NuclearHistory.get(world).clear();
                 FuelFires.get(world).clear(world);
             }

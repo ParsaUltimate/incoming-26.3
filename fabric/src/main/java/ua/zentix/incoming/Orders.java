@@ -124,7 +124,7 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
         Item item = ammunition(order.weapon());
         boolean extra = order.nuclear() && order.weapon() != WeaponType.NUKE;
         if (!p.isCreative() && (shortage(p, item, order.count()) || extra && shortage(p, Content.NUCLEAR_WARHEAD, 1))) return false;
-        int wait = launch(w, p.getEyePosition().add(0, 2, 0), point, order, p.getUUID(), p, warning, via, sighted, LaunchSite.mobile(p, order.weapon(), point), !p.isCreative());
+        int wait = launch(w, p.getEyePosition().add(0, 2, 0), point, order, p.getUUID(), p, warning, via, sighted, LaunchOrders.mobile(p, order.weapon(), point), !p.isCreative());
         if (wait == 0) {
             p.sendOverlayMessage(Component.translatable("incoming.launch_failed"));
             return false;
@@ -171,7 +171,7 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
         return launch(world, from, point, order, owner, actor, warning, via, null, null, false);
     }
 
-    static int fromPad(ServerLevel world, Device pad, Vec3 from, Vec3 point, Loadout order, UUID owner, ServerPlayer p) {
+    static int fromPad(ServerLevel world, Launcher pad, Vec3 from, Vec3 point, Loadout order, UUID owner, ServerPlayer p) {
         return launch(world, from, point, order, owner, p, false, Waypoints.NONE, null, pad, false);
     }
 
@@ -187,6 +187,7 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
             delay = Math.max(delay, 1800 - flight);
         }
         var rng = world.getRandom();
+        long seed = rng.nextLong();
         for (int i = 0; i < order.count(); i++) {
             double angle = rng.nextDouble() * Math.PI * 2;
             double radius = Math.sqrt(rng.nextDouble()) * order.spread();
@@ -200,10 +201,10 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
                 delay = cell[1];
                 if (!FireGrad.loaded(world, rail, rail, 1) || !world.getWorldBorder().isWithinBounds(BlockPos.containing(rail))) return 0;
             }
-            var strike = Strike.queue(world, rail, aim, order, owner, delay);
+            var route = LaunchOrders.route(rack, order.weapon().spec(), rail, aim, via, seed, i, order.count());
+            var strike = Strike.queue(world, rail, aim, order, owner, delay, rack, route);
             if (paid && i > 0 && !order.nuclear()) strike.markPaid();
             if (sighted != null) strike.sight(sighted);
-            if (!via.isEmpty()) strike.route(via.route(rail).inLane((i - (order.count() - 1) * 0.5) * 2, 48, 96, aim));
             rounds.add(strike);
             delay += order.weapon().spec().salvoGap(rng);
         }

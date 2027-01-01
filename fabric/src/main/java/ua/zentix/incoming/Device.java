@@ -251,6 +251,10 @@ public final class Device extends BlockEntity implements WorldlyContainer, Launc
                 || available(Orders.ammunition(mission.weapon())) < mission.count()) return;
         Vec3 origin = Vec3.atCenterOf(getBlockPos()).add(0, 2, 0);
         if (origin.distanceToSqr(aim) > (VirtualFlights.RANGE + 5) * (VirtualFlights.RANGE + 5) || !w.getBlockState(getBlockPos().above()).isAir()) return;
+        if (!ua.zentix.incoming.strike.LaunchSite.clearAhead(w, this, aim, new ua.zentix.incoming.strike.LaunchSite.Budget())) {
+            p.sendOverlayMessage(Component.translatable("incoming.fixed_launcher.sector"));
+            return;
+        }
         boolean grad = mission.weapon() == WeaponType.ROCKET;
         int delay = grad ? FireGrad.launch(w, p, origin, aim, mission, this) : Orders.fromPad(w, this, origin, aim, mission, owner, p);
         if (delay == 0) return;

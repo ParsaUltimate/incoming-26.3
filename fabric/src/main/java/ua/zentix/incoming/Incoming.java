@@ -24,6 +24,7 @@ public final class Incoming implements ModInitializer {
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.END_DATA_PACK_RELOAD.register(
                 (server, resources, success) -> ua.zentix.incoming.nuclear.world.BlockResponse.clearCache());
         VirtualFlights.initialize();
+        OrderedLaunches.initialize();
         FlightStatus.initialize();
         FlashEyes.initialize();
         NuclearHistory.initialize();

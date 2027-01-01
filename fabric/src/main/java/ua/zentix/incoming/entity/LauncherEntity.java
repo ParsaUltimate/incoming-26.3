@@ -27,6 +27,11 @@ public final class LauncherEntity extends Entity implements Launcher {
     private static final EntityDataAccessor<Long> DEPLOYED = SynchedEntityData.defineId(LauncherEntity.class, EntityDataSerializers.LONG);
     private final LaunchQueue queue = new LaunchQueue();
     private UUID owner;
+    private Vec3 mark;
+
+    public boolean ordered() { return mark != null; }
+    public Vec3 mark() { return mark; }
+    public void mark(Vec3 site) { mark = new Vec3(site.x, 0, site.z); }
 
     public LauncherEntity(EntityType<? extends LauncherEntity> type, Level level) { super(type, level); }
 
@@ -79,11 +84,13 @@ public final class LauncherEntity extends Entity implements Launcher {
 
     @Override protected void addAdditionalSaveData(ValueOutput out) {
         if (owner != null) out.store("owner", UUIDUtil.CODEC, owner);
+        if (mark != null) out.store("site", Vec3.CODEC, mark);
         out.putInt("weapon", weapon().id());
         out.putLong("deployed", deployedAt());
     }
 
     @Override protected void readAdditionalSaveData(ValueInput in) {
+        mark = in.read("site", Vec3.CODEC).filter(Vec3::isFinite).orElse(null);
         owner = in.read("owner", UUIDUtil.CODEC).orElse(null);
         entityData.set(WEAPON, WeaponType.byId(in.getIntOr("weapon", 0)).id());
         entityData.set(DEPLOYED, in.getLongOr("deployed", 0));

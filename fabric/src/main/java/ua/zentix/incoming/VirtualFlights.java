@@ -114,10 +114,13 @@ final class VirtualFlights extends SavedData {
         return result;
     }
 
-    static void park(ServerLevel w, Entity e) {
+    static void park(ServerLevel w, Entity e) { park(w, e, e.position()); }
+
+    static void park(ServerLevel w, Entity e, Vec3 next) {
         var data = get(w);
         var detached = restore(w, save(e));
         if (detached != null) {
+            detached.setPos(next);
             data.flights.add(detached);
             data.setDirty();
         }
@@ -164,8 +167,9 @@ final class VirtualFlights extends SavedData {
                 // Only ask for simulation during its last five seconds.
                 boolean highArc = e instanceof Strike s && s.highArc();
                 if (!highArc && distance <= 192) {
-                    if (!ready) prepare(w, BlockPos.containing(aim));
-                    else sustain(w, e.position(), aim);
+                    // A still-ticking destination can already have lost its lease.
+                    // Reserve again before attaching, including the B-2 release leg.
+                    prepare(w, BlockPos.containing(aim));
                 }
                 if (distance > 160 || ready || highArc) {
                     // Cross the boundary before attempting to attach. Otherwise the still-ticking

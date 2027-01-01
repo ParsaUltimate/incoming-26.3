@@ -39,6 +39,13 @@ touch run/incoming-smoke-only
 if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
     echo 'eula=true' >run/eula.txt
     printf 'server-ip=127.0.0.1\nserver-port=0\nview-distance=3\nsimulation-distance=3\n' >run/server.properties
+    if [[ ${1:-} == --course ]]; then
+        touch run/course-only
+        echo 'pause-when-empty-seconds=-1' >>run/server.properties
+        timeout 7m ./gradlew runServer --console=plain | tee first.log
+        grep -F INCOMING_COURSE_COMPLETE first.log
+        exit 0
+    fi
     if [[ ${1:-} == --weapons ]]; then
         touch run/weapons-only
         echo 'pause-when-empty-seconds=-1' >>run/server.properties
@@ -54,13 +61,20 @@ if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
         grep -F INCOMING_WEAPONS_COMPLETE first.log
         exit 0
     fi
-    if [[ ${1:-} == --salvo || ${1:-} == --range ]]; then
-        if [[ $1 == --range ]]; then touch run/range-only; else touch run/salvo-only; fi
+    if [[ ${1:-} == --site || ${1:-} == --salvo || ${1:-} == --range ]]; then
+        if [[ $1 == --site ]]; then touch run/site-only; elif [[ $1 == --range ]]; then touch run/range-only; else touch run/salvo-only; fi
         echo 'pause-when-empty-seconds=-1' >>run/server.properties
         timeout 7m ./gradlew runServer --console=plain | tee first.log
-        grep -E "INCOMING_SALVO_SAVED|INCOMING_RANGE_PARKED" first.log
+        grep -E "INCOMING_SALVO_SAVED|INCOMING_RANGE_PARKED|INCOMING_SITE_QUEUED" first.log
         touch run/verify-reload
         timeout 7m ./gradlew runServer --console=plain | tee second.log
+        if [[ $1 == --site ]]; then
+            grep -F INCOMING_SITE_RELOADED second.log
+            touch run/verify-hold
+            timeout 7m ./gradlew runServer --console=plain | tee held.log
+            grep -F INCOMING_SITE_HELD held.log
+            exit 0
+        fi
         if [[ $1 == --range ]]; then
             grep -F INCOMING_RANGE_IMPACT second.log
             grep -F INCOMING_RANGE_GRAD second.log

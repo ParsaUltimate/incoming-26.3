@@ -25,6 +25,119 @@ final class RangeProbe {
     private int arcStarted;
     private boolean launched, returned, restored, turned;
 
+    void registerCourse() {
+        var phases = new java.util.EnumMap<WeaponType, java.util.Set<ua.zentix.incoming.entity.FlightPhase>>(WeaponType.class);
+        var aims = java.util.Map.of(WeaponType.DRONE, new BlockPos(8, 225, 312),
+                WeaponType.MISSILE, new BlockPos(24, 225, 312));
+        var hits = new java.util.HashSet<WeaponType>();
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            var level = server.overworld();
+            for (int x = 0; x < 2; x++) {
+                level.setChunkForced(x, 0, true);
+                level.setChunkForced(x, 19, true);
+            }
+        });
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            var w = server.overworld();
+            var data = VirtualFlights.get(w);
+            if (++ticks > 1950) throw new AssertionError("Guidance timeout " + phases + " hits " + hits);
+            if (!launched) {
+                for (var aim : aims.values()) {
+                    if (!w.isPositionEntityTicking(aim) || !w.isPositionEntityTicking(aim.offset(0, 0, -304))) return;
+                }
+                for (var pair : aims.entrySet()) {
+                    var type = pair.getKey();
+                    var aim = pair.getValue();
+                    var base = aim.offset(0, 0, -304);
+                    for (var p : BlockPos.betweenClosed(base.offset(-6,0,-6), base.offset(6,0,6)))
+                        w.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
+                    for (var p : BlockPos.betweenClosed(aim.offset(-4,-3,-4), aim.offset(4,0,4)))
+                        w.setBlock(p, Blocks.GLASS.defaultBlockState(), 2);
+                    var target = Vec3.atCenterOf(aim);
+                    var post = ua.zentix.incoming.strike.LaunchSite.Post.ordered(w, Vec3.atCenterOf(base), target, UUID.randomUUID());
+                    var rack = LaunchOrders.place(w, post, null, type, target);
+                    if (rack == null || rack.position().distanceToSqr(Vec3.atBottomCenterOf(base.above())) > 0.01)
+                        throw new AssertionError("Missing rail " + type);
+                    var order = Loadout.DEFAULT.withWeapon(type).withCount(1).withSpread(0);
+                    if (Orders.fromPad(w, rack, rack.position(), target, order, post.owner(), null) == 0)
+                        throw new AssertionError("Rejected launch " + type);
+                    phases.put(type, java.util.EnumSet.noneOf(ua.zentix.incoming.entity.FlightPhase.class));
+                }
+                launched = true;
+                return;
+            }
+            data.visit(e -> {
+                if (e instanceof Strike s && s.status() != null && phases.containsKey(s.status().weapon())) {
+                    var row = s.status();
+                    if (phases.get(row.weapon()).add(row.phase()) || ticks % 200 == 0)
+                        System.out.println("INCOMING_COURSE_PHASE " + row.weapon() + " " + row.phase() + " at=" + s.position() + " leg=" + s.leg());
+                }
+            });
+            for (var pair : aims.entrySet()) {
+                if (w.getBlockState(pair.getValue()).isAir()) hits.add(pair.getKey());
+            }
+            if (hits.size() != 2 || data.size() != 0) return;
+            for (var list : phases.values()) {
+                for (var name : java.util.List.of("READY", "IGNITION", "BOOST", "CLIMB", "CRUISE", "TERMINAL"))
+                    if (!list.contains(ua.zentix.incoming.entity.FlightPhase.valueOf(name)))
+                        throw new AssertionError("Missing phase " + name + " in " + phases);
+            }
+            System.out.println("INCOMING_COURSE_COMPLETE hits=2 ticks=" + ticks + " phases=" + phases);
+            server.halt(false);
+        });
+    }
+
+    void registerSite() {
+        final boolean holding = Files.exists(Path.of("verify-hold"));
+        ServerLifecycleEvents.SERVER_STARTED.register(s -> {
+            if (!restart) s.overworld().setChunkForced(64, 0, true);
+        });
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            var w = server.overworld();
+            if (++ticks > 700) throw new AssertionError("Ordered site did not start");
+            if (w.getChunkSource().getChunkNow(32, 0) != null) throw new AssertionError("Launch corridor loaded");
+            if (!restart) {
+                if (!w.isPositionEntityTicking(site)) return;
+                for (var pos : BlockPos.betweenClosed(site.offset(-6, 0, -6), site.offset(6, 0, 6)))
+                    w.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+                w.setChunkForced(64, 0, false);
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),
+                        "incoming salvo grad 4 0 at 1032 225 240 from 1032 8");
+                if (!OrderedLaunches.get(w).isDirty()) throw new AssertionError("Command did not queue");
+                System.out.println("INCOMING_SITE_QUEUED restart=true");
+                server.halt(false);
+                return;
+            }
+            var racks = w.getEntities(Content.TRAILER, e -> e.ordered());
+            if (racks.isEmpty()) return;
+            if (racks.size() != 1 || racks.getFirst().position().distanceToSqr(Vec3.atBottomCenterOf(site.above())) > 0.01
+                    || racks.getFirst().mark().distanceToSqr(new Vec3(1032.5, 0, 8.5)) > 0.01)
+                throw new AssertionError("Incorrect ordered trailer " + racks.getFirst().position());
+            var rockets = w.getEntities(Content.ROCKET, r -> true);
+            if (rockets.size() > 4) throw new AssertionError("Duplicated rockets");
+            if (rockets.size() < 4) return;
+            if (!holding) {
+                if (ticks >= 600 || !ua.zentix.incoming.strike.LaunchPlaces.ready(w, new Vec3(1032.5, 0, 8.5)))
+                    throw new AssertionError("Site readiness timed out");
+                try {
+                    Files.writeString(Path.of("ordered-ids"), rockets.stream().map(r -> r.getUUID().toString()).sorted().toList().toString());
+                } catch (java.io.IOException ex) { throw new AssertionError(ex); }
+                System.out.println("INCOMING_SITE_RELOADED tubes=4 ticks=" + ticks);
+            } else {
+                if (rockets.stream().anyMatch(r -> r.isInvisible())) return;
+                try {
+                    if (!Files.readString(Path.of("ordered-ids")).equals(rockets.stream().map(r -> r.getUUID().toString()).sorted().toList().toString()))
+                        throw new AssertionError("Recreated salvo after restart");
+                } catch (java.io.IOException ex) { throw new AssertionError(ex); }
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "incoming clear");
+                if (!w.getEntities(Content.ROCKET, e -> true).isEmpty() || !w.getEntities(Content.TRAILER, e -> true).isEmpty())
+                    throw new AssertionError("Clear failed");
+                System.out.println("INCOMING_SITE_HELD ids=4 launches=4 duplicate=false corridor=false clear=true");
+            }
+            server.halt(false);
+        });
+    }
+
     void register() {
         ServerLifecycleEvents.SERVER_STARTED.register(s -> {
             if (!restart) {
