@@ -1,5 +1,7 @@
 package ua.zentix.incoming;
 
+import ua.zentix.incoming.entity.FlightPhase;
+import ua.zentix.incoming.strike.WeaponType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -27,6 +29,14 @@ public final class GradRocket extends Entity {
     private java.util.UUID owner;
     java.util.UUID owner() { return owner; }
     Vec3 aim() { return target; }
+    FlightStatus.Row status() {
+        var phase = elapsed < 20 ? FlightPhase.BOOST : getXRot() > 0 ? FlightPhase.TERMINAL : FlightPhase.CRUISE;
+        double time = path == null ? elapsed : path.landing(target.y);
+        if (!Double.isFinite(time)) time = path.ticks();
+        return new FlightStatus.Row(getUUID(), WeaponType.ROCKET, position(), target, phase.ordinal(),
+                Math.max(0, (int)Math.ceil(time) - elapsed), false);
+    }
+
     void setOperator(net.minecraft.server.level.ServerPlayer p) {
         owner = p.getUUID();
         entityData.set(OPERATOR, p.getId());
@@ -109,6 +119,7 @@ public final class GradRocket extends Entity {
             return;
         }
         if (path == null) approach();
+        if (!virtual) VirtualFlights.sustain(world, position(), approach);
         Vec3 next = path.at(++elapsed);
         Vec3 step = next.subtract(position());
         if (!next.isFinite() || step.lengthSqr() > 1024) {

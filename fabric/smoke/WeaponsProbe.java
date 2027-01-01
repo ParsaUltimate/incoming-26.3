@@ -303,9 +303,19 @@ final class WeaponsProbe {
         if (!seen.equals(lancet.aim())) throw new AssertionError("Tracked out of frame");
         subject.discard();
         System.out.println("INCOMING_WEAPONS_TRACK foreign=false moving=true outside=false");
+        var mark = BlockPos.containing(lancet.getEyePosition()).south(16);
+        w.setBlockAndUpdate(mark, Blocks.STONE.defaultBlockState());
+        var batch = new java.util.HashMap<UUID,List<FlightStatus.Row>>();
+        batch.put(owner.getUUID(),new java.util.ArrayList<>());
+        batch.put(friend.getUUID(),new java.util.ArrayList<>());
+        FlightStatus.collect(lancet, batch);
+        if (batch.get(owner.getUUID()).size() != 1 || !batch.get(friend.getUUID()).isEmpty())
+            throw new AssertionError("Operator telemetry leaked");
         var dive = new GuideLoiter(lancet.getId(), false);
-        if (dive.apply(friend) || !dive.apply(owner) || lancet.redirect(point, true))
+        if (dive.apply(friend) || !dive.apply(owner) || lancet.aim().distanceTo(Vec3.atCenterOf(mark)) > 1 || lancet.redirect(point, true))
             throw new AssertionError("Lancet must accept one dive from its operator");
+        w.removeBlock(mark,false);
+        System.out.println("INCOMING_WEAPONS_CAMERA ownerOnly=true ray=true");
         lancet.discard();
         System.out.println("INCOMING_WEAPONS_DIVE foreign=false owner=true replay=false");
         System.out.println("INCOMING_WEAPONS_KEYS self=false distant=false stale=false nearby=true replay=false delay=1800");

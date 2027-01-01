@@ -26,13 +26,19 @@ public record GuideLoiter(int entity, boolean sight) implements CustomPacketPayl
         var stack = sight ? player.getUseItem() : player.getMainHandItem();
         if (stack.getItem() != Content.DESIGNATOR || player.getCooldowns().isOnCooldown(stack)
                 || sight && stack.getOrDefault(Content.LOADOUT, Loadout.DEFAULT).weapon() != WeaponType.LOITER
-                || !(w.getEntity(entity) instanceof Strike strike) || strike.getType() != Content.LOITER
+                || !(w.getEntity(entity) instanceof Strike strike) || strike.getType() != Content.LOITER && (sight || strike.getType() != Content.DRONE)
                 || !player.getUUID().equals(strike.owner()) || strike.yieldKt() != 0
                 || !strike.airborne() || strike.isRemoved() || strike.distanceToSqr(player) > 320 * 320) return false;
-        var aim = sight ? FireGrad.sight(player) : null;
-        var point = !sight ? strike.aim() : aim == null ? null : aim.point();
-        if (point == null || !player.mayInteract(w, BlockPos.containing(point)) || !strike.redirect(point, !sight)) return false;
-        if (aim != null) strike.sight(aim.subject());
+        var aim = sight ? FireGrad.sight(player) : CameraLink.sight(player, strike);
+        if (aim == null) {
+            player.sendOverlayMessage(Component.translatable("incoming.target_not_found"));
+            return false;
+        }
+        var point = aim.point();
+        var pos = BlockPos.containing(point);
+        if (!w.getWorldBorder().isWithinBounds(pos) || !player.mayInteract(w, pos) || !strike.redirect(point, !sight))
+            return false;
+        strike.sight(aim.subject());
         player.getCooldowns().addCooldown(stack, 5);
         player.sendOverlayMessage(Component.translatable("incoming.retargeted", BlockPos.containing(point).toShortString()));
         return true;

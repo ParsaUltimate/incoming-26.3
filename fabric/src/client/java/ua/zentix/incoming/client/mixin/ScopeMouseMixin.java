@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import ua.zentix.incoming.client.Scope;
+import ua.zentix.incoming.client.FlightMonitor;
 
 @Mixin(MouseHandler.class)
 abstract class ScopeMouseMixin {
@@ -23,6 +24,12 @@ abstract class ScopeMouseMixin {
     @ModifyArgs(method = "turnPlayer(D)V", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
     private void incomingSensitivity(Args args) {
+        if (FlightMonitor.viewing()) {
+            FlightMonitor.turn((double)args.get(0), (double)args.get(1));
+            args.set(0, 0.0);
+            args.set(1, 0.0);
+            return;
+        }
         if (Scope.active(Minecraft.getInstance().player)) {
             args.set(0, (double) args.get(0) / Scope.ZOOM);
             args.set(1, (double) args.get(1) / Scope.ZOOM);

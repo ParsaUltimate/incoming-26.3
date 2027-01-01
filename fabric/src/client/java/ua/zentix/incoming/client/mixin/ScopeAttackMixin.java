@@ -8,6 +8,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ua.zentix.incoming.Content;
 import ua.zentix.incoming.GuideLoiter;
+import ua.zentix.incoming.CameraLink;
+import ua.zentix.incoming.client.FlightMonitor;
 import ua.zentix.incoming.Strike;
 import ua.zentix.incoming.Orders;
 import ua.zentix.incoming.FireGrad;
@@ -17,14 +19,28 @@ import ua.zentix.incoming.strike.WeaponType;
 
 @Mixin(Minecraft.class)
 abstract class ScopeAttackMixin {
+    @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
+    private void incoming$preventMining(boolean held, CallbackInfo ci) {
+        if (FlightMonitor.active()) ci.cancel();
+    }
+
+    @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
+    private void incoming$preventUse(CallbackInfo ci) {
+        if (FlightMonitor.active()) ci.cancel();
+    }
+
     // Read scoped attacks before vanilla drains clicks during item use.
     @Inject(method = "handleKeybinds()V", at = @At("HEAD"))
     private void incomingFire(CallbackInfo ci) {
         var mc = Minecraft.getInstance();
-        if (mc.gui.screen() == null && mc.player != null && mc.getCameraEntity() instanceof Strike strike
-                && strike.getType() == Content.LOITER && strike.operatorId() == mc.player.getId()
-                && ClientPlayNetworking.canSend(GuideLoiter.TYPE)) {
-            if (mc.options.keyAttack.consumeClick()) ClientPlayNetworking.send(new GuideLoiter(strike.getId(), false));
+        if (mc.gui.screen() == null && mc.player != null && FlightMonitor.active()) {
+            if (mc.options.keyAttack.consumeClick() && FlightMonitor.viewing() && mc.getCameraEntity() instanceof Strike strike
+                    && (strike.getType() == Content.LOITER || strike.getType() == Content.DRONE)
+                    && strike.operatorId() == mc.player.getId() && ClientPlayNetworking.canSend(GuideLoiter.TYPE)
+                    && ClientPlayNetworking.canSend(CameraLink.TYPE)) {
+                ClientPlayNetworking.send(new CameraLink(strike.getId(), FlightMonitor.yaw(), FlightMonitor.pitch()));
+                ClientPlayNetworking.send(new GuideLoiter(strike.getId(), false));
+            }
             return;
         }
         if (mc.gui.screen() != null || !Scope.active(mc.player)) return;

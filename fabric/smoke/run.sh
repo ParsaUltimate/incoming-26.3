@@ -46,6 +46,8 @@ if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
         grep -F INCOMING_WEAPONS_SMOTHER first.log
         grep -F INCOMING_WEAPONS_MATERIALS first.log
         grep -F INCOMING_WEAPONS_GRID_COMMANDS first.log
+        grep -F INCOMING_WEAPONS_CAMERA first.log
+        grep -F INCOMING_WEAPONS_EXPOSURE first.log
         grep -F INCOMING_WEAPONS_COMPLETE first.log
         exit 0
     fi
@@ -59,6 +61,7 @@ if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
         if [[ $1 == --range ]]; then
             grep -F INCOMING_RANGE_IMPACT second.log
             grep -F INCOMING_RANGE_GRAD second.log
+            grep -F INCOMING_RANGE_ARC second.log
             exit 0
         fi
         grep -F INCOMING_SALVO_RESTORED second.log

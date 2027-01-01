@@ -44,19 +44,22 @@ public record FireGrad() implements CustomPacketPayload {
     }
 
     static Sight sight(ServerPlayer player) {
-        var world = player.level();
-        Vec3 eye = player.getEyePosition(), look = player.getViewVector(1);
+        return sight(player.level(), player, player.getViewVector(1), 400);
+    }
+
+    static Sight sight(ServerLevel world, net.minecraft.world.entity.Entity source, Vec3 look, int range) {
+        Vec3 eye = source.getEyePosition();
         Vec3 end = eye;
-        for (int distance = 4; distance <= 400; distance += 4) {
+        for (int distance = 4; distance <= range; distance += 4) {
             Vec3 next = eye.add(look.scale(distance));
             if (!loaded(world, end, next, 1)) break;
             end = next;
         }
-        var wall = world.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        var wall = world.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, source));
         Vec3 point = wall.getLocation();
-        var hit = ProjectileUtil.getEntityHitResult(player, eye, point,
-                player.getBoundingBox().expandTowards(point.subtract(eye)).inflate(1),
-                e -> e.isPickable() && !e.isSpectator(), eye.distanceToSqr(point));
+        var hit = ProjectileUtil.getEntityHitResult(source, eye, point,
+                source.getBoundingBox().expandTowards(point.subtract(eye)).inflate(1),
+                e -> e.isPickable() && !e.isSpectator() && !(e instanceof Strike) && !(e instanceof GradRocket), eye.distanceToSqr(point));
         if (hit != null) return new Sight(hit.getLocation(), hit.getEntity().getUUID());
         return wall.getType() == HitResult.Type.BLOCK ? new Sight(point, null) : null;
     }

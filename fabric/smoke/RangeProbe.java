@@ -21,7 +21,8 @@ final class RangeProbe {
     private int ticks;
     private final java.util.Set<UUID> rounds = new java.util.HashSet<>();
     private final java.util.Set<UUID> arrived = new java.util.HashSet<>();
-    private boolean sawDrift;
+    private boolean sawDrift, arcParked;
+    private int arcStarted;
     private boolean launched, returned, restored, turned;
 
     void register() {
@@ -37,7 +38,7 @@ final class RangeProbe {
     private void check(MinecraftServer server) {
         var w = server.overworld();
         var ledger = VirtualFlights.get(w);
-        if (++ticks > 1600) throw new AssertionError("Range timeout " + ledger.size() + " " +
+        if (++ticks > 2700) throw new AssertionError("Range timeout " + ledger.size() + " " +
                 w.getEntities(Content.MISSILE, r -> true).stream().map(e -> e.position().toString()).toList());
         if (w.getChunkSource().getChunkNow(32, 0) != null) throw new AssertionError("Loaded the corridor");
         if (!restart) {
@@ -63,6 +64,17 @@ final class RangeProbe {
             }
             return;
         }
+        if (arcStarted > 0) {
+            arcParked |= ledger.size() > 0;
+            if (ticks - arcStarted < 800 || !w.isPositionEntityTicking(site)
+                    || !w.getBlockState(site).isAir()) return;
+            if (!arcParked || ledger.size() != 0 || !w.getEntities(Content.BALLISTIC, r -> true).isEmpty()
+                    || NuclearHistory.get(w).events.stream().noneMatch(e -> e.at.distSqr(site) < 9))
+                throw new AssertionError("Missing long arc arrival");
+            System.out.println("INCOMING_RANGE_ARC parked=true impact=true corridor=false ticks=" + (ticks - arcStarted));
+            server.halt(false);
+            return;
+        }
         if (!rounds.isEmpty()) {
             var live = w.getEntities(Content.ROCKET, r -> rounds.contains(r.getUUID()));
             if (w.getChunkSource().getChunkNow(0, 62) != null) throw new AssertionError("Grad corridor loaded");
@@ -75,8 +87,17 @@ final class RangeProbe {
             }
             if (live.isEmpty() && ledger.size() == 0) {
                 if (!rounds.equals(arrived) || !sawDrift) throw new AssertionError("Grad arrivals " + arrived.size());
+                // On a slow ballistic approach a 100-tick ticket used to expire before impact.
+                ledger.prepare(w, site);
+                if (!w.isPositionEntityTicking(site)) return;
                 System.out.println("INCOMING_RANGE_GRAD rounds=8 arrived=8 drift=true corridor=false remaining=0");
-                server.halt(false);
+                w.setBlockAndUpdate(site, Blocks.GLASS.defaultBlockState());
+                server.getGameRules().set(WorldRules.FLIGHT, 800, server);
+                var order = Loadout.DEFAULT.withWeapon(WeaponType.NUKE).withNuke(new Loadout.Nuke(1,false))
+                        .withCount(1).withSpread(0);
+                if (Orders.launch(w, start, aim, order, UUID.randomUUID(), null) <= 0)
+                    throw new AssertionError("Arc rejected");
+                arcStarted = ticks;
             }
             return;
         }

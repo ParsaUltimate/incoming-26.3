@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.UUID;
 import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -32,6 +33,9 @@ final class VirtualFlights extends SavedData {
     private static final SavedDataType<VirtualFlights> TYPE = new SavedDataType<>(
             Incoming.id("virtual_flights"), VirtualFlights::new, CODEC, null);
 
+    // Live entities are saved by vanilla. This transient index keeps telemetry proportional
+    // to the number of projectiles instead of scanning every entity in the dimension.
+    private final java.util.Set<Entity> tracked = new java.util.LinkedHashSet<>();
     private final List<Entity> flights = new ArrayList<>();
     private final List<CompoundTag> pending = new ArrayList<>();
     private final HashMap<ChunkPos, Long> leases = new HashMap<>();
@@ -41,11 +45,22 @@ final class VirtualFlights extends SavedData {
     private VirtualFlights(List<CompoundTag> tags) { pending.addAll(tags); }
 
     static void initialize() {
+        ServerEntityEvents.ENTITY_LOAD.register((e, w) -> {
+            if (e instanceof Strike || e instanceof GradRocket) get(w).tracked.add(e);
+        });
+        ServerEntityEvents.ENTITY_UNLOAD.register((e, w) -> {
+            if (e instanceof Strike || e instanceof GradRocket) get(w).tracked.remove(e);
+        });
         ServerTickEvents.END_LEVEL_TICK.register(w -> get(w).advance(w));
     }
 
     static VirtualFlights get(ServerLevel w) {
         return w.getDataStorage().computeIfAbsent(TYPE);
+    }
+
+    void visit(java.util.function.Consumer<Entity> visitor) {
+        tracked.forEach(visitor);
+        flights.forEach(visitor);
     }
 
     int size() { return flights.size() + pending.size(); }
@@ -60,6 +75,15 @@ final class VirtualFlights extends SavedData {
         leases.put(pos, now);
         w.getChunkSource().addTicketWithRadius(APPROACH, pos, 3);
         return true;
+    }
+
+    // A long approach may outlive the ticket acquired while detached. Keep its existing
+    // centre alive across reattachment without reserving new sites for local shots.
+    static void sustain(ServerLevel w, Vec3 pos, Vec3 aim) {
+        if (aim == null || pos.subtract(aim).horizontalDistanceSqr() > 192 * 192) return;
+        var data = get(w);
+        var site = BlockPos.containing(aim);
+        if (data.leases.containsKey(ChunkPos.containing(site))) data.prepare(w, site);
     }
 
     private static CompoundTag save(Entity e) {
@@ -136,14 +160,20 @@ final class VirtualFlights extends SavedData {
                 double distance = aim.subtract(e.position()).horizontalDistance();
                 boolean ready = w.isPositionEntityTicking(BlockPos.containing(aim))
                         && FireGrad.loaded(w, aim, aim, 16);
-                if (distance <= 192 && !ready) prepare(w, BlockPos.containing(aim));
-                if (distance > 160 || ready) {
+                // A high arc can spend minutes nearly stationary over the destination.
+                // Only ask for simulation during its last five seconds.
+                boolean highArc = e instanceof Strike s && s.highArc();
+                if (!highArc && distance <= 192) {
+                    if (!ready) prepare(w, BlockPos.containing(aim));
+                    else sustain(w, e.position(), aim);
+                }
+                if (distance > 160 || ready || highArc) {
                     // Cross the boundary before attempting to attach. Otherwise the still-ticking
                     // departure column can repeatedly reclaim a projectile at the very same step.
                     if (e instanceof GradRocket r) r.advance(w, true);
                     else ((Strike) e).advance(w, true);
                     done = e.isRemoved();
-                    if (!done && w.isPositionEntityTicking(e.blockPosition())
+                    if (!done && !(highArc && distance <= 192) && w.isPositionEntityTicking(e.blockPosition())
                             && FireGrad.loaded(w, e.position(), e.position(), 12)) {
                         if (e instanceof GradRocket r) r.reconnect(w);
                         else ((Strike) e).reconnect(w);

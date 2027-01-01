@@ -13,7 +13,6 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
-import ua.zentix.incoming.CameraLink;
 import ua.zentix.incoming.Content;
 import ua.zentix.incoming.GradRocket;
 import ua.zentix.incoming.Incoming;
@@ -31,10 +30,10 @@ final class FlightView {
             new KeyMapping("key.incoming.map", InputConstants.KEY_COMMA, KeyMapping.Category.MISC));
     private final KeyMapping camera = KeyMappingHelper.registerKeyMapping(
             new KeyMapping(Incoming.CAMERA_KEY, InputConstants.KEY_N, KeyMapping.Category.MISC));
-    private Entity riding;
     private int flash;
 
     void initialize() {
+        FlightMonitor.initialize();
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         HudElementRegistry.addLast(Incoming.id("flash"), (g, delta) -> {
             if (flash > 0) g.fill(0, 0, g.guiWidth(), g.guiHeight(), (flash << 24) | 0xfff3dd);
@@ -43,28 +42,16 @@ final class FlightView {
 
     private void tick(Minecraft mc) {
         flash = 0;
+        FlightMonitor.tick(mc, camera.consumeClick());
         engines.entrySet().removeIf(entry -> entry.getKey().isRemoved() || entry.getKey().level() != mc.level);
         if (mc.level == null || mc.player == null) {
-            riding = null;
             return;
         }
         if (secondKey.consumeClick() && mc.gui.screen() == null && ClientPlayNetworking.canSend(SecondKey.TYPE)) {
             ClientPlayNetworking.send(new SecondKey());
         }
-        if (map.consumeClick() && mc.gui.screen() == null && mc.getCameraEntity() == mc.player
+        if (map.consumeClick() && !FlightMonitor.active() && mc.gui.screen() == null && mc.getCameraEntity() == mc.player
                 && mc.player.getMainHandItem().getItem() == Content.DESIGNATOR) mc.gui.setScreen(new TargetMap());
-        boolean toggle = camera.consumeClick();
-        if (riding != null && (toggle || riding.isRemoved() || riding.level() != mc.level || !mc.player.isAlive()
-                || riding != mc.getCameraEntity())) {
-            if (mc.getCameraEntity() == riding) mc.setCameraEntity(mc.player);
-            riding = null;
-            toggle = false;
-        }
-        if (riding instanceof Strike s && (s.getType() == Content.LOITER || s.getType() == Content.DRONE)
-                && mc.player.tickCount % 2 == 0 && ClientPlayNetworking.canSend(CameraLink.TYPE)) {
-            ClientPlayNetworking.send(new CameraLink(s.getId(), s.getYRot(), s.getXRot()));
-        }
-        Entity nearest = null;
         int trailBudget = 48;
         for (var entity : mc.level.entitiesForRendering()) {
             if (entity.isInvisible()) continue;
@@ -79,13 +66,7 @@ final class FlightView {
                     engines.put(strike, engine);
                     mc.getSoundManager().play(engine);
                 }
-                if (strike.operatorId() != mc.player.getId()) continue;
-            } else if (!(entity instanceof GradRocket rocket) || rocket.operatorId() != mc.player.getId()) continue;
-            if (toggle && (nearest == null || entity.distanceToSqr(mc.player) < nearest.distanceToSqr(mc.player))) nearest = entity;
-        }
-        if (nearest != null && mc.getCameraEntity() == mc.player) {
-            riding = nearest;
-            mc.setCameraEntity(riding);
+            }
         }
     }
 

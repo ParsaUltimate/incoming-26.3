@@ -1,6 +1,7 @@
 package ua.zentix.incoming;
 
 import java.util.UUID;
+import ua.zentix.incoming.entity.FlightPhase;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
@@ -131,14 +132,16 @@ public final class Strike extends Entity {
     }
 
     boolean redirect(Vec3 point, boolean dive) {
-        if (duration <= 0 || age > duration || getType() != Content.LOITER || !point.isFinite()) return false;
+        boolean lancet = getType() == Content.LOITER;
+        if ((!lancet && getType() != Content.DRONE) || !point.isFinite() || yieldKt() != 0
+                || origin.distanceToSqr(point) > 5000.0 * 5000 || lancet && (duration <= 0 || age > duration)) return false;
         double moved = target.distanceTo(point);
         if (chased + moved > 3000) return false;
         chased += moved;
         route = Route.direct();
         target = point;
         // Match the reference Lancet's near-target threshold. Keep the remaining orbit time otherwise.
-        if (dive || position().subtract(point).horizontalDistance() < 140) duration = Math.max(0, age - 1);
+        if (lancet && (dive || position().subtract(point).horizontalDistance() < 140)) duration = Math.max(0, age - 1);
         return true;
     }
 
@@ -185,6 +188,36 @@ public final class Strike extends Entity {
         if (level() instanceof ServerLevel w) advance(w, false);
     }
 
+    FlightStatus.Row status() {
+        WeaponType weapon;
+        if (getType() == Content.DRONE) weapon = WeaponType.DRONE;
+        else if (getType() == Content.LOITER) weapon = WeaponType.LOITER;
+        else if (getType() == Content.MISSILE) weapon = WeaponType.MISSILE;
+        else if (getType() == Content.BALLISTIC) weapon = WeaponType.NUKE;
+        else if (getType() == Content.BOMB || getType() == Content.BOMBER) weapon = WeaponType.BUNKER;
+        else return null;
+        double distance = target.subtract(position()).horizontalDistance();
+        var phase = FlightPhase.CRUISE;
+        int eta = (int)Math.ceil(position().distanceTo(target) / Math.max(1, velocity.length()));
+        if (weapon == WeaponType.NUKE) {
+            eta = Math.max(0, duration - age);
+            phase = age <= 20 ? FlightPhase.BOOST : eta <= 100 ? FlightPhase.TERMINAL : FlightPhase.CRUISE;
+        } else if (weapon == WeaponType.LOITER) {
+            if (age <= duration) {
+                if (distance <= 64 && route.finished()) phase = FlightPhase.LOITER;
+                eta = duration - age + (int)Math.max(0, (distance - 64) / 2.1) + 14;
+            } else phase = FlightPhase.TERMINAL;
+        } else if (getType() == Content.BOMBER) {
+            if (dropTick > 0) phase = FlightPhase.EGRESS;
+        } else if (getType() == Content.BOMB || distance < (weapon == WeaponType.MISSILE ? 64 : 42)) {
+            phase = FlightPhase.TERMINAL;
+        } else if (weapon == WeaponType.MISSILE && distance < 160) phase = FlightPhase.POP_UP;
+        else if (velocity.y > 0.2) phase = FlightPhase.CLIMB;
+        return new FlightStatus.Row(getUUID(), weapon, position(), target, phase.ordinal(), Math.clamp(eta,0,100000), yieldKt() > 0);
+    }
+
+    boolean highArc() { return getType() == Content.BALLISTIC && duration - age > 100; }
+
     void reconnect(ServerLevel w) {
         entityData.set(START, (int) w.getGameTime() - age + delay);
         if (owner != null && w.getPlayerByUUID(owner) != null) entityData.set(OPERATOR, w.getPlayerByUUID(owner).getId());
@@ -212,6 +245,7 @@ public final class Strike extends Entity {
             return;
         }
         if (getType() == Content.SAM_SHOT) { pursue(w); return; }
+        if (!virtual && !highArc() && dropTick == 0) VirtualFlights.sustain(w, position(), target);
         if (track != null && owner != null && w.getPlayerByUUID(owner) instanceof net.minecraft.server.level.ServerPlayer pilot
                 && (getType() == Content.DRONE || getType() == Content.LOITER)) follow(w, pilot);
         if (!route.finished()) {
