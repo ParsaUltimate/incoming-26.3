@@ -9,7 +9,7 @@ Use a JDK 25 installation. From the repository root, enter `fabric/`. Run the fo
 ```sh
 python3 resources.py --check
 ./gradlew clean build
-python3 check_jar.py build/libs/incoming-3.13.0-fabric.6-dev.jar
+python3 check_jar.py build/libs/incoming-3.13.0-fabric.7-dev.jar
 ./gradlew runClient
 ./gradlew runServer
 ```
@@ -49,6 +49,8 @@ With fire and block damage enabled, Shahed and conventional cruise impacts feed 
 
 Grid state uses per-dimension SavedData and the shared district, outage and repair models. The client uses the original unlit block assets. Chunk lifecycle callbacks queue loaded sections for lighting changes, including saved dark lamps loaded after restoration. Every level tick processes up to 16 chunks. Operator markers and substation blocks trigger cascades. Placing independent lights inside a dark district, transitions during unload and multiple overlapping outages need further runtime coverage. Node commands manage map markers. Physical substation blocks are discovered in the loaded impact area.
 
+A visible flash can leave a dark spot in the visual field. The server uses eye position, head rotation, local light, weather and the shared eye injury model. The persistent `incoming:retina` attachment holds up to eight spots. Fabric synchronizes it only to the affected player and discards it on death. A separate message starts temporary bleaching and an afterimage. Hiding lightning flashes suppresses transient effects. The afterimage uses a sampled glow and GUI alpha blending. The original additive blend, exact zoom projection, scattered light in shelter and distant terrain profile are pending. The short visibility test assumes clear air beyond the last loaded segment.
+
 Prompt exposure uses the original material densities and partial block volumes. The game samples up to 64 blocks toward the burst plus two sky paths. Flash burns use equipment, water, fire resistance and a local line test up to 128 blocks. Burn duration follows world time. The illness marker uses the original sickness stages, fate, health cap and regeneration rules. Milk preserves both injuries. Fallout uses 40 paths to surrounding sources. A narrow roof stops black rain but can leave the sides exposed. Loaded susceptible mobs are sampled in passes at least 200 ticks apart. Pulse and mob work share a soft 1 ms budget with up to 32 subjects per tick. Collecting the snapshot can exceed this budget. The snapshot and pending subjects do not survive a restart. Mob samples use the position at processing time. Late arrivals, interrupted passes, sleep during exposure and mixed overlays need more coverage.
 
 Fabric persists personal dose and contamination across logout. Death starts a fresh attachment. The counter reports rate and accumulated dose. The operator clear command removes virtual and active shots and pending environmental work. It cannot restore blocks or erase individual dose.
@@ -64,7 +66,7 @@ The 26.3 RenderPearl pipeline ray marches the ring, dome, column and skirt of th
 | Shahed, Lancet, cruise missile | Scoped and map orders, ammunition, conventional routes, gimballed drone targeting, Lancet orbit, virtual flight, distant telemetry and camera cycling | Full aerodynamics, distant terrain tiles, cross-dimensional tracking and terrain following |
 | Grad | 40-round packs, timed salvo, wind, virtual flight, save and restore, OBJ flight and launch cue | Physical rack, refunds, full staged impacts and propagation |
 | B-2 and bunker bomb | Carrier, release, block shapes, material table and penetration model | Full release solver, buried blast and staged drilling |
-| ICBM and carrier warheads | Review, optional second key, timed arc, pressure wave, crater, trinitite, rain, contamination, burns, illness, material shielding, Geiger and deferred column work | Full blast field, thermal transport, retinal damage and late delivery comparison |
+| ICBM and carrier warheads | Review, optional second key, timed arc, pressure wave, crater, trinitite, rain, contamination, burns, retinal damage, illness, material shielding, Geiger and deferred column work | Full blast field, thermal transport, distant terrain shadows and late delivery comparison |
 | SAM, sirens and launchers | Radar and loaded LOS, online teams, interceptor assignment, reload, hoppers, warnings, links and redstone | Remote tracks, radar display, offline teams, multi-battery scheduling, reload animation and offline launch policy |
 | Terrain and power | Grid nodes, district cascades, damage-based restoration, 19 lamp pairs, tagged pressure damage, fuel pools and ignition | Redstone edge cases, player-built power, original structural solver and persistent pulse traversal |
 | Visuals and sound | Camera, OBJ parts, warning and engine loops, Doppler, trails, delayed impacts, flash, volume cloud and fuel smoke | Shader reload matrix, other GPU passes, cinematic camera, reference audio mix and replay |
@@ -89,7 +91,7 @@ The [Modrinth version API](https://docs.modrinth.com/api/operations/getprojectve
 
 ## Verification scope
 
-The development build runs 524 selected JUnit cases, including original model tests and Fabric packet and limit checks. The reference harness remains in `mod/`. Run the following from `fabric/` on Linux with Xvfb and software graphics installed. Set the EULA variable only for disposable worlds after accepting the Minecraft EULA.
+The development build runs 527 selected JUnit cases, including original model tests and Fabric packet and limit checks. The reference harness remains in `mod/`. Run the following from `fabric/` on Linux with Xvfb and software graphics installed. Set the EULA variable only for disposable worlds after accepting the Minecraft EULA.
 
 ```sh
 export INCOMING_TEST_EULA=accepted
@@ -103,6 +105,6 @@ export INCOMING_TEST_EULA=accepted
 * The pair test connects two non-operator clients to a loopback server. It checks one payment, ownership and visibility on both clients. Offline-mode test connections do not test production authentication.
 * The single-client test covers startup, editor, settings clamp, permission denial, scoped Grad, payment, impact, linked redstone launch, cloud geometry submission, map and camera. Audio is muted. Geometry submission alone cannot verify pixels.
 * The salvo test reloads 30 shots and device inventories. The range test restarts a two-waypoint 1,024-block flight, checks UUID, impact and cleanup, and restores a separate event with unfinished terrain work. A follow-up salvo checks that all eight Grad rounds reappear near their individual approaches at a nominal 1,984 blocks. A separate 800-tick ICBM arc must reach a distant glass target, damage it and create a burst event. The dose comparison advances model time and uses a simulated player in open air, under a narrow roof and inside a stone enclosure.
-* The weapon test covers air defense, hoppers, outages, conventional orders, bomb release, nuclear rules and terrain, commands, camera ownership and targeting rays, Lancet dive and key validation. It also checks lamp property round trips, grid commands, fuel spill serialization, relighting, suppression, cleanup, block tags and four layers of glass above a shield. A simulated player tests the effect of an iron wall, burns, milk, reduced health and blocked healing. A cow and a zombie exercise mob susceptibility.
+* The weapon test covers air defense, hoppers, outages, conventional orders, bomb release, nuclear rules and terrain, commands, camera ownership and targeting rays, Lancet dive and key validation. It also checks lamp property round trips, grid commands, fuel spill serialization, relighting, suppression, cleanup, block tags and four layers of glass above a shield. A simulated player tests the effect of an iron wall, gaze direction, retinal damage, burns, milk, reduced health and blocked healing. A cow and a zombie exercise mob susceptibility.
 
 Inspect the [Fabric workflow](https://github.com/ParsaUltimate/incoming-26.3/actions/workflows/fabric.yml) for the result on each commit. Independent local probes also exercise a 100-round save and a yield-100 slab. Single-run timings are environment-specific. Comparative tick time, network traffic, GPU frame time, audio and visual parity remain open. Port the remaining original GameTests, scenario runners and scene comparisons before release.

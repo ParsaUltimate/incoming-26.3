@@ -98,9 +98,10 @@ final class ExposureWork {
             var eye = e.getEyePosition();
             double range = eye.distanceTo(at);
             double heat = ThermalModel.fluenceCalPerCm2(range, kt, !air, visibility);
-            if (heat >= BurnInjury.lowest(kt) && visible(w, e, eye, at)) {
+            if ((e instanceof ServerPlayer || heat >= BurnInjury.lowest(kt)) && visible(w, e, eye, at)) {
                 var attacker = owner == null ? null : w.getPlayerByUUID(owner);
-                FlashBurns.burn(w, kt, id, e, heat, attacker);
+                if (e instanceof ServerPlayer p) FlashEyes.flash(p, this, attacker, heat);
+                if (heat >= BurnInjury.lowest(kt)) FlashBurns.burn(w, kt, id, e, heat, attacker);
             }
             if (!e.isAlive() || !(e instanceof ServerPlayer || Illness.affectsMob(e))) return;
             double rem = PromptRadiationModel.doseRem(range, kt);

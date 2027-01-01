@@ -326,6 +326,9 @@ final class WeaponsProbe {
         var patient = net.fabricmc.fabric.api.entity.FakePlayer.get(w,
                 new com.mojang.authlib.GameProfile(UUID.randomUUID(), "DoseTest"));
         patient.snapTo(8.5, 250, 8.5);
+        patient.setYRot(0);
+        patient.setYHeadRot(0);
+        patient.setXRot(0);
         var eye = patient.getEyePosition();
         var flash = new ExposureWork.Pulse(eye.add(0, 0, 25), 1, true, 20000, null, 104, 0,
                 new java.util.ArrayDeque<>());
@@ -340,11 +343,21 @@ final class WeaponsProbe {
         rules.set(WorldRules.RADIATION, true, w.getServer());
         flash.expose(w, patient);
         if (patient.hasEffect(Illness.BURNS)) throw new AssertionError("Thermal ray crossed the wall");
+        if (!FlashEyes.scars(patient).isEmpty()) throw new AssertionError("Flash crossed iron wall");
         for (var pos : BlockPos.betweenClosed(wall.offset(-3, -3, 0), wall.offset(3, 3, 1)))
             w.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
         double clear = ua.zentix.incoming.nuclear.radiation.Shielding.prompt(w, eye, flash.at());
         float first = Illness.dose(patient).doseGy();
+        patient.setYRot(180);
+        patient.setYHeadRot(180);
+        if (patient.getViewVector(1).z > -0.99) throw new AssertionError("Patient not facing north");
+        FlashEyes.flash(patient, flash, null, 1);
+        if (!FlashEyes.scars(patient).isEmpty()) throw new AssertionError("Flash behind gaze");
+        patient.setYRot(0);
+        patient.setYHeadRot(0);
         flash.expose(w, patient);
+        if (FlashEyes.scars(patient).scars().size() != 1) throw new AssertionError("Missing direct retinal burn");
+        System.out.println("INCOMING_WEAPONS_EYES wall=false behind=false visible=true");
         if (behind >= 0.4 * clear || Illness.dose(patient).doseGy() <= first * 2 || !patient.hasEffect(Illness.BURNS))
             throw new AssertionError("Flash and shielding " + behind + " " + clear + " " + Illness.dose(patient));
         if (patient.getMaxHealth() > 1.01f) throw new AssertionError("Burn cap " + patient.getMaxHealth());

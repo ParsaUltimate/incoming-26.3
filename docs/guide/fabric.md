@@ -54,6 +54,8 @@ With block damage and blast fires enabled, Shahed and conventional cruise impact
 
 ## Burns, radiation and smoke
 
+Looking at a nuclear flash can leave a dark spot in your vision until you die. A wall or turning away can prevent that injury. Temporary dazzle lasts longer in the dark. Hiding lightning flashes suppresses the bright screen and afterimage. It does not prevent eye injury.
+
 A nuclear flash can cause Burns. Equipment, water and fire resistance affect the outcome. A severe burn limits maximum health and can lead to shock. Healing follows world time. Radiation Sickness can appear after a delay, disappear from view during an early interval and progress to weakness and reduced health. Milk cures neither injury. An overhead block can stop black rain while radiation still reaches you from nearby ground. Creative mode skips these injuries.
 
 Three world rules default to true. `incoming:nuke_radiation` controls player exposure. `incoming:nuke_mob_radiation` controls delayed illness in susceptible mobs. Turning this off can still cause immediate damage to mobs. `incoming:nuke_black_rain` affects new detonations. These rules do not erase existing doses.

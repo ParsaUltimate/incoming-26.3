@@ -33,7 +33,7 @@ dependencies {
 def shared = file('../mod/src')
 def pkg = 'ua/zentix/incoming/'
 def models = ['registry/ModTags.java', 'guidance/BombDrop.java', 'defense/InterceptorSpec.java',
-              'nuclear/model/*.java', 'nuclear/NukeClock.java', 'nuclear/radiation/RadiationDose.java', 'nuclear/radiation/GeigerFormat.java', 'sound/*.java', 'entity/FlightPhase.java',
+              'nuclear/model/*.java', 'nuclear/NukeClock.java', 'nuclear/radiation/RadiationDose.java', 'nuclear/radiation/RetinaScars.java', 'nuclear/radiation/GeigerFormat.java', 'sound/*.java', 'entity/FlightPhase.java',
               'strike/Waypoints.java', 'strike/ThrustCurve.java', 'strike/Article.java', 'guidance/Ballistics.java', 'guidance/Orbit.java', 'guidance/Homing.java', 'util/Wind.java', 'util/Stability.java', 'strike/Loadout.java', 'strike/TargetMode.java',
               'net/LodBatchFlow.java', 'grid/Districts.java', 'grid/Outage.java', 'grid/Node.java', 'warhead/Penetration.java', 'warhead/MaterialPath.java', 'warhead/BuriedBlast.java', 'warhead/BunkerImpact.java', 'warhead/BunkerCover.java', 'warhead/FragmentModel.java', 'warhead/BreachModel.java',
               'util/StandardAtmosphere.java', 'util/Visibility.java', 'util/noise/FastNoiseLite.java']

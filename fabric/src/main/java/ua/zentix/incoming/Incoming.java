@@ -25,6 +25,7 @@ public final class Incoming implements ModInitializer {
                 (server, resources, success) -> ua.zentix.incoming.nuclear.world.BlockResponse.clearCache());
         VirtualFlights.initialize();
         FlightStatus.initialize();
+        FlashEyes.initialize();
         NuclearHistory.initialize();
         PayloadTypeRegistry.clientboundPlay().register(FuelFire.TYPE, FuelFire.CODEC);
         FuelFires.initialize();

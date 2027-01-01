@@ -31,9 +31,11 @@ final class FlightView {
     private final KeyMapping camera = KeyMappingHelper.registerKeyMapping(
             new KeyMapping(Incoming.CAMERA_KEY, InputConstants.KEY_N, KeyMapping.Category.MISC));
     private int flash;
+    private final EyeOverlay eyes = new EyeOverlay();
 
     void initialize() {
         FlightMonitor.initialize();
+        eyes.initialize();
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         HudElementRegistry.addLast(Incoming.id("flash"), (g, delta) -> {
             if (flash > 0) g.fill(0, 0, g.guiWidth(), g.guiHeight(), (flash << 24) | 0xfff3dd);
@@ -42,6 +44,7 @@ final class FlightView {
 
     private void tick(Minecraft mc) {
         flash = 0;
+        eyes.tick(mc);
         FlightMonitor.tick(mc, camera.consumeClick());
         engines.entrySet().removeIf(entry -> entry.getKey().isRemoved() || entry.getKey().level() != mc.level);
         if (mc.level == null || mc.player == null) {
