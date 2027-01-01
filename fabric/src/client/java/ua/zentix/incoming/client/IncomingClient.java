@@ -33,6 +33,7 @@ public final class IncomingClient implements ClientModInitializer {
             if (context.client().gui.screen() instanceof TargetMap map) map.receive(packet.point());
         });
         SamRenderer.initialize();
+        LauncherRenderer.initialize();
         Scope.initialize();
         new FlightView().initialize();
         EntityRendererRegistry.register(Content.ROCKET, c -> new GradRenderer<>(c, "rocket"));

@@ -45,6 +45,11 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
             stage++;
         } else if (stage == 1 && !rockets.isEmpty()) {
             if (rockets.size() != 7 || FireGrad.available(inventory) != 73) throw new AssertionError("Salvo payment");
+            var racks = world.getEntities(Content.TRAILER, e -> shooter.getUUID().equals(e.ownerId()));
+            if (racks.size() != 1 || racks.getFirst().weapon() != ua.zentix.incoming.strike.WeaponType.ROCKET
+                    || rockets.stream().map(GradRocket::position).distinct().count() != 7
+                    || rockets.stream().anyMatch(e -> !e.isInvisible())) throw new AssertionError("Grad rail placement");
+            System.out.println("INCOMING_SMOKE_RACK tubes=7");
             System.out.println("INCOMING_SMOKE_PAID");
             startTick = world.getGameTime();
             stage++;
@@ -57,6 +62,16 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
                 }
                 if (!flew || !damaged) throw new AssertionError("No flight or impact");
                 System.out.println("INCOMING_SMOKE_IMPACT ticks=" + (world.getGameTime() - startTick));
+                var order = Loadout.DEFAULT.withWeapon(ua.zentix.incoming.strike.WeaponType.ROCKET).withCount(4).withSpread(0);
+                FireGrad.fire(shooter, shooter.getMainHandItem(), order, net.minecraft.world.phys.Vec3.atCenterOf(target));
+                if (FireGrad.available(inventory) != 69) throw new AssertionError("Reserve four rockets");
+                var source = server.createCommandSourceStack();
+                server.getCommands().performPrefixedCommand(source, "incoming clear");
+                if (FireGrad.available(inventory) != 72 || !world.getEntities(Content.TRAILER, e -> true).isEmpty())
+                    throw new AssertionError("Expected three returned rounds and trailer cleanup");
+                server.getCommands().performPrefixedCommand(source, "incoming clear");
+                if (FireGrad.available(inventory) != 72) throw new AssertionError("Double refund");
+                System.out.println("INCOMING_SMOKE_REFUND paid=4 returned=3 duplicate=false");
                 server.getGameRules().set(WorldRules.NUCLEAR, true, server);
                 server.getGameRules().set(WorldRules.DESTRUCTION, false, server);
                 launcher = shooter.blockPosition().offset(4, 0, 0);
@@ -134,7 +149,8 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
             shooter = connection.player;
             var world = shooter.level();
             BlockPos base = new BlockPos(8, 245, 8);
-            world.setBlockAndUpdate(base, Blocks.STONE.defaultBlockState());
+            for (var pad : BlockPos.betweenClosed(base.offset(-12,0,-6), base.offset(12,0,6)))
+                world.setBlockAndUpdate(pad, Blocks.STONE.defaultBlockState());
             shooter.teleportTo(base.getX() + 0.5, 246, base.getZ() + 0.5);
             target = base.offset(0, 2, 24);
             for (var pos : BlockPos.betweenClosed(target.offset(-4, -3, -3), target.offset(4, 0, 4))) {

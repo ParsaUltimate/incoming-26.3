@@ -106,11 +106,14 @@ final class IncomingCommands {
             }
             parked += VirtualFlights.get(world).clear(world, all ? null : player.getUUID());
             for (var e : world.getAllEntities()) {
+                if (e instanceof ua.zentix.incoming.entity.LauncherEntity rack
+                        && (all || player != null && player.getUUID().equals(rack.ownerId()))) remove.add(e);
                 if (e instanceof GradRocket r && (all || player != null && player.getUUID().equals(r.owner()))) remove.add(e);
                 if (e instanceof Strike s && (all || player != null && player.getUUID().equals(s.owner())
                         && s.yieldKt() == 0 && s.getType() != Content.BOMB)) remove.add(e);
             }
         }
+        SalvoRefund.cancel(source.getServer(), remove);
         remove.forEach(Entity::discard);
         int count = parked + remove.size();
         source.sendSuccess(() -> Component.translatable("incoming.fabric.cleared", count), all);

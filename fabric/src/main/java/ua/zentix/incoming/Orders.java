@@ -1,6 +1,7 @@
 package ua.zentix.incoming;
 
 import io.netty.buffer.ByteBuf;
+import ua.zentix.incoming.entity.Launcher;
 import java.util.ArrayList;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -123,7 +124,7 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
         Item item = ammunition(order.weapon());
         boolean extra = order.nuclear() && order.weapon() != WeaponType.NUKE;
         if (!p.isCreative() && (shortage(p, item, order.count()) || extra && shortage(p, Content.NUCLEAR_WARHEAD, 1))) return false;
-        int wait = launch(w, p.getEyePosition().add(0, 2, 0), point, order, p.getUUID(), p, warning, via, sighted);
+        int wait = launch(w, p.getEyePosition().add(0, 2, 0), point, order, p.getUUID(), p, warning, via, sighted, LaunchSite.mobile(p, order.weapon(), point), !p.isCreative());
         if (wait == 0) {
             p.sendOverlayMessage(Component.translatable("incoming.launch_failed"));
             return false;
@@ -167,11 +168,15 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
 
     static int launch(ServerLevel world, Vec3 from, Vec3 point, Loadout order, UUID owner,
                       ServerPlayer actor, boolean warning, Waypoints via) {
-        return launch(world, from, point, order, owner, actor, warning, via, null);
+        return launch(world, from, point, order, owner, actor, warning, via, null, null, false);
+    }
+
+    static int fromPad(ServerLevel world, Device pad, Vec3 from, Vec3 point, Loadout order, UUID owner, ServerPlayer p) {
+        return launch(world, from, point, order, owner, p, false, Waypoints.NONE, null, pad, false);
     }
 
     private static int launch(ServerLevel world, Vec3 from, Vec3 point, Loadout order, UUID owner,
-                              ServerPlayer actor, boolean warning, Waypoints via, UUID sighted) {
+                              ServerPlayer actor, boolean warning, Waypoints via, UUID sighted, Launcher rack, boolean paid) {
         if (order.weapon() == WeaponType.ROCKET || !from.isFinite() || !point.isFinite()
                 || VirtualFlights.get(world).size() + order.count() > VirtualFlights.LIMIT
                 || from.distanceToSqr(point) > (VirtualFlights.RANGE + 5) * (VirtualFlights.RANGE + 5) || (order.nuclear() && !world.getGameRules().get(WorldRules.NUCLEAR))) return 0;
@@ -188,9 +193,17 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
             Vec3 aim = point.add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
             var pos = BlockPos.containing(aim);
             if (!world.getWorldBorder().isWithinBounds(pos) || actor != null && !actor.mayInteract(world, pos)) return 0;
-            var strike = Strike.queue(world, from, aim, order, owner, delay);
+            Vec3 rail = from;
+            if (rack != null) {
+                var cell = rack.reserve(world.getGameTime(), Math.max(delay, rack.rack().minReady()), rack.rack().busyTicks());
+                rail = rack.railPoint(cell[0]);
+                delay = cell[1];
+                if (!FireGrad.loaded(world, rail, rail, 1) || !world.getWorldBorder().isWithinBounds(BlockPos.containing(rail))) return 0;
+            }
+            var strike = Strike.queue(world, rail, aim, order, owner, delay);
+            if (paid && i > 0 && !order.nuclear()) strike.markPaid();
             if (sighted != null) strike.sight(sighted);
-            if (!via.isEmpty()) strike.route(via.route(from).inLane((i - (order.count() - 1) * 0.5) * 2, 48, 96, aim));
+            if (!via.isEmpty()) strike.route(via.route(rail).inLane((i - (order.count() - 1) * 0.5) * 2, 48, 96, aim));
             rounds.add(strike);
             delay += order.weapon().spec().salvoGap(rng);
         }

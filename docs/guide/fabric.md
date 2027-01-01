@@ -41,6 +41,10 @@ For conventional Shahed, Lancet, cruise missile or B-2 orders without linked lau
 
 ## Ground systems
 
+For a mobile launcher, leave flat, open ground to either side of your line of fire. The designator reuses a nearby trailer of the same type that belongs to you. A new rack takes two seconds to lift. It can turn between salvos. If there is no suitable loaded site, the shot can launch directly.
+
+Use `/incoming clear` to cancel. The first round is spent as soon as the order is accepted. For a paid conventional salvo, later rounds still waiting on loaded launchers return to the online owner. Fixed launcher stock is excluded. Hitting a trailer removes it and can leave pending launches active.
+
 * Place your SAM, leave the top clear and right-click with interceptors. It scans every ten ticks with a clear line of sight. The maximum range is 128 blocks, reduced for smaller radar signatures. It ignores the owner and online teammates. It does not engage Grad rockets, ICBMs or released bombs. Use an empty hand to check status. Two storage slots feed four rails, one round every eight seconds by default. Operators can tune `incoming:sam_rails` and `incoming:sam_reload_seconds`.
 * Right-click your fixed launcher with ammunition to load one item per click. It holds nine stacks with one Grad pack per slot. Hoppers can insert compatible ammunition into either device. They cannot extract it. Right-click with the designator to link or unlink. A scoped shot with links assigns a mission to nearby loaded launchers. Pulse redstone to launch. The owner must be online in the same dimension and still have launch permission. Only conventional drones, Lancets, cruise missiles and Grad rockets are supported. Sneak and use the designator in the air to open settings and clear all links.
 * A disabled substation cuts power by district. The default radius is 512 blocks. Lanterns, redstone lamps, copper bulbs, glowstone and other electric lights go dark. Restoration starts after 18 game hours by default. A nuclear strike can leave a central district without power until an operator restores it.

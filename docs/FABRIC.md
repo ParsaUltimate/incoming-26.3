@@ -9,7 +9,7 @@ Use a JDK 25 installation. From the repository root, enter `fabric/`. Run the fo
 ```sh
 python3 resources.py --check
 ./gradlew clean build
-python3 check_jar.py build/libs/incoming-3.13.0-fabric.8-dev.jar
+python3 check_jar.py build/libs/incoming-3.13.0-fabric.9-dev.jar
 ./gradlew runClient
 ./gradlew runServer
 ```
@@ -36,6 +36,10 @@ A scope click sends the weapon ID or the empty Grad request. The server ray cast
 Press N to cycle owned flights. Shift exits. Mouse input rotates the onboard view independently of player aim. During tracking loss a tactical map follows the same UUID. The server sends up to 128 flight records every five ticks to each operator in the same dimension. The client estimates velocity from the server timestamps. ETA is approximate. Terrain comes from loaded client chunks only. The original cinematic transitions, separate ICBM instruments and remote terrain tiles are pending.
 
 The north-up map samples 81 × 81 client columns. The server resolves each selected surface, checks range, border and permissions and validates an optional list of up to five waypoints. A game master can request one missing column at a time. This can generate terrain. The nominal range is 4,096 blocks or 2,048 for Grad. Shot type, height, route length and surface readiness can reduce it. Map and scope share inventory, cooldown and nuclear review logic. The review window is 60–200 ticks. With non-operator access enabled, another nearby player must confirm while both are online. The single-player exception and command privileges are detailed in the guide.
+
+Mobile and fixed launchers share the reference rail geometry, 40-tick lift, five-tick hold and per-cell queue. A heading change over 15° restarts deployment only on a quiet rack. The queue is transient. Pending entities store their own delay. Fixed launchers send only the visual rack state to tracking clients. The Fabric renderer submits the original trailer, pad and rail models through the 26.3 render states and uses the original Grad OBJ. Mobile placement checks a small set of loaded lateral sites and falls back to direct launch. Ordered launch sites, full support checks and cancellation on loss of the launcher still need work.
+
+The first paid round is committed on acceptance. Clearing loaded projectiles returns subsequent unignited conventional rounds to online owners. Commands, creative orders, fixed launcher stock and nuclear launches do not receive this refund. The smoke test clears twice and checks the remaining pack count after each clear.
 
 When movement leaves simulation, eligible projectiles detach into per-level SavedData. Each retains UUID, trajectory, remaining delay and route progress. The level tick advances them round-robin with a soft 2 ms budget. An approach or survey can hold one of eight temporary ticket centers per level. Each ticket lasts 100 ticks. The approach renews the ticket across reattachment. A high ballistic arc waits until the final 100 ticks to request the destination. Arrival waits for the impact area. For Grad, the approach ticket follows the descending path at the requested height, including wind and round dispersion. There is no forced corridor of chunks. Detached flight cannot see unloaded obstacles or receive live camera control. Admission checks the current detached backlog against 512. This does not bound every queued live entity.
 
@@ -68,10 +72,10 @@ The 26.3 RenderPearl pipeline ray marches the ring, dome, column and skirt of th
 | Registration and data | 14 items, four placeable blocks, 19 unlit variants, three block entity types, creative tab, three components, 56 sounds, two status effects, seven particle types, 12 recipes and unlocks | Remaining entities, data maps, particle providers and data migration |
 | Designator | Settings, zoom, selection, lock cue, survey, map pan and routes | Full reference screen, distant tile streaming, aircraft and player lists |
 | Shahed, Lancet, cruise missile | Scoped and map orders, ammunition, conventional routes, gimballed drone targeting, Lancet orbit, virtual flight, distant telemetry and camera cycling | Full aerodynamics, distant terrain tiles, cross-dimensional tracking and terrain following |
-| Grad | 40-round packs, timed salvo, wind, virtual flight, save and restore, OBJ flight and launch cue | Physical rack, refunds, full staged impacts and propagation |
+| Grad | 40-round packs, physical tubes, timed salvo, partial pack refunds on abort, wind, virtual flight, save and restore, OBJ flight and launch cue | Full staged impacts and propagation |
 | B-2 and bunker bomb | Carrier, release, angled bore, void sensor, staged cavity, crushing and surface breakout | Reference drop solver, fracture, chimney collapse, ground shock and debris |
 | ICBM and carrier warheads | Review, optional second key, timed arc, pressure wave, crater, trinitite, rain, contamination, burns, retinal damage, illness, material shielding, Geiger and deferred column work | Full blast field, thermal transport, distant terrain shadows and late delivery comparison |
-| SAM, sirens and launchers | Radar and loaded LOS, online teams, interceptor assignment, reload, hoppers, warnings, links and redstone | Remote tracks, radar display, offline teams, multi-battery scheduling, reload animation and offline launch policy |
+| SAM, sirens and launchers | Radar and loaded LOS, online teams, interceptor assignment, reload, hoppers, warnings, links, redstone, mobile and fixed rack animation | Remote tracks, radar display, offline teams, multi-battery scheduling, reload animation and offline launch policy, ordered sites and full placement checks |
 | Terrain and power | Grid nodes, district cascades, damage-based restoration, 19 lamp pairs, tagged pressure damage, fuel pools and ignition | Redstone edge cases, player-built power, original structural solver and persistent pulse traversal |
 | Visuals and sound | Camera, OBJ parts, warning and engine loops, Doppler, trails, delayed impacts, flash, volume cloud and fuel smoke | Shader reload matrix, other GPU passes, cinematic camera, reference audio mix and replay |
 | Multiplayer and commands | Server-checked play payloads, permissions, give, clear, conventional commands and synchronized limits | Protocol negotiation, remaining commands and payloads, abuse tests and modded protection checks |
@@ -95,7 +99,7 @@ The [Modrinth version API](https://docs.modrinth.com/api/operations/getprojectve
 
 ## Verification scope
 
-The development build runs 527 selected JUnit cases, including original model tests and Fabric packet and limit checks. The reference harness remains in `mod/`. Run the following from `fabric/` on Linux with Xvfb and software graphics installed. Set the EULA variable only for disposable worlds after accepting the Minecraft EULA.
+The development build runs 532 selected JUnit cases, including original model tests and Fabric packet and limit checks. The reference harness remains in `mod/`. Run the following from `fabric/` on Linux with Xvfb and software graphics installed. Set the EULA variable only for disposable worlds after accepting the Minecraft EULA.
 
 ```sh
 export INCOMING_TEST_EULA=accepted
@@ -107,7 +111,7 @@ export INCOMING_TEST_EULA=accepted
 ```
 
 * The pair test connects two non-operator clients to a loopback server. It checks one payment, ownership and visibility on both clients. Offline-mode test connections do not test production authentication.
-* The single-client test covers startup, editor, settings clamp, permission denial, scoped Grad, payment, impact, linked redstone launch, cloud geometry submission, map and camera. Audio is muted. Geometry submission alone cannot verify pixels.
+* The single-client test covers startup, editor, settings clamp, permission denial, scoped Grad, payment, seven distinct tubes, impact, cancellation with a single three-round refund, linked redstone launch, cloud geometry submission, map and camera. Audio is muted. Geometry submission alone cannot verify pixels.
 * The salvo test reloads 30 shots and device inventories. The range test restarts a two-waypoint 1,024-block flight, checks UUID, impact and cleanup, and restores a separate event with unfinished terrain work. A follow-up salvo checks that all eight Grad rounds reappear near their individual approaches at a nominal 1,984 blocks. A separate 800-tick ICBM arc must reach a distant glass target, damage it and create a burst event. The dose comparison advances model time and uses a simulated player in open air, under a narrow roof and inside a stone enclosure.
 * The weapon test covers air defense, hoppers, outages, conventional orders, bomb release, angled penetration, a void behind a slab, bedrock, saved drilling and cavity state, the block damage switch, nuclear rules and terrain, commands, camera ownership and targeting rays, Lancet dive and key validation. It also checks lamp property round trips, grid commands, fuel spill serialization, relighting, suppression, cleanup, block tags and four layers of glass above a shield. A simulated player tests the effect of an iron wall, gaze direction, retinal damage, burns, milk, reduced health and blocked healing. A cow and a zombie exercise mob susceptibility.
 

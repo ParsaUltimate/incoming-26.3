@@ -33,6 +33,11 @@ import static ua.zentix.incoming.Incoming.id;
 public final class Content {
     private Content() {}
     private static final int MAX_LINKS = 16;
+    private static final ResourceKey<EntityType<?>> TRAILER_KEY = ResourceKey.create(Registries.ENTITY_TYPE, id("launcher"));
+    public static final EntityType<ua.zentix.incoming.entity.LauncherEntity> TRAILER = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE, TRAILER_KEY, EntityType.Builder.<ua.zentix.incoming.entity.LauncherEntity>of(
+                    ua.zentix.incoming.entity.LauncherEntity::new, MobCategory.MISC).sized(3.2f, 2.4f)
+                    .clientTrackingRange(16).updateInterval(20).fireImmune().noSummon().build(TRAILER_KEY));
     private static final ResourceKey<EntityType<?>> ROCKET_KEY = ResourceKey.create(Registries.ENTITY_TYPE, id("rocket"));
     public static final EntityType<GradRocket> ROCKET = Registry.register(BuiltInRegistries.ENTITY_TYPE, ROCKET_KEY,
             EntityType.Builder.<GradRocket>of(GradRocket::new, MobCategory.MISC).sized(0.5f, 0.5f)

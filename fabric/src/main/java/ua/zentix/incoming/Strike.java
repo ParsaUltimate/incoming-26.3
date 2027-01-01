@@ -70,6 +70,14 @@ public final class Strike extends Entity {
     int leg() { return route.index(); }
     private int age, delay, duration, dropTick;
     private boolean air, detached;
+    private boolean paid;
+    void markPaid() { paid = true; }
+    WeaponType cancelPaid() {
+        if (!paid || owner == null || age != 0 || yieldKt() != 0 || isRemoved()) return null;
+        paid = false;
+        var row = status();
+        return row == null ? null : row.weapon();
+    }
     private BunkerDrill drill;
     private final FlightController steering = new FlightController(0, 0);
 
@@ -236,6 +244,7 @@ public final class Strike extends Entity {
         }
         if (delay > 0) { delay--; return; }
         if (age++ == 0) {
+            paid = false;
             setInvisible(false);
             if (owner != null && w.getPlayerByUUID(owner) != null) entityData.set(OPERATOR, w.getPlayerByUUID(owner).getId());
             entityData.set(START, (int) w.getGameTime());
@@ -431,6 +440,7 @@ public final class Strike extends Entity {
         out.putDouble("chased", chased);
         if (track != null) out.store("track", UUIDUtil.CODEC, track);
         out.putInt("age", age);
+        if (paid) out.putBoolean("paid", true);
         out.putInt("delay", delay);
         out.putInt("duration", duration);
         out.putInt("drop", dropTick);
@@ -446,6 +456,7 @@ public final class Strike extends Entity {
         chased = Math.clamp(in.getDoubleOr("chased", 0), 0, 3000);
         track = in.read("track", UUIDUtil.CODEC).orElse(null);
         age = Math.clamp(in.getIntOr("age", 0), 0, 74001);
+        paid = in.getBooleanOr("paid", false);
         delay = Math.clamp(in.getIntOr("delay", 0), 0, 10000);
         duration = Math.clamp(in.getIntOr("duration", 0), 0, 72000);
         dropTick = in.getIntOr("drop", 0);

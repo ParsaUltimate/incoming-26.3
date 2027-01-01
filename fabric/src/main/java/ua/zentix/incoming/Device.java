@@ -1,6 +1,12 @@
 package ua.zentix.incoming;
 
 import java.util.Comparator;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import ua.zentix.incoming.entity.LaunchQueue;
+import ua.zentix.incoming.entity.Launcher;
+import ua.zentix.incoming.entity.LauncherMount;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -34,7 +40,41 @@ import ua.zentix.incoming.strike.WeaponType;
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.*;
 
 /** Insertion-only ammunition storage. Owner and mission survive chunk unloads. */
-public final class Device extends BlockEntity implements WorldlyContainer {
+public final class Device extends BlockEntity implements WorldlyContainer, Launcher {
+    private final LaunchQueue queue = new LaunchQueue();
+    private int visualWeapon = -1;
+    private float heading;
+    private long deployed;
+
+    public static BlockEntityType<Device> padType() { return Content.LAUNCHER.deviceType(); }
+    public boolean programmed() { return visualWeapon >= 0; }
+    @Override public WeaponType weapon() { return WeaponType.byId(Math.max(0, visualWeapon)); }
+    @Override public Vec3 position() { return Vec3.atBottomCenterOf(getBlockPos()); }
+    @Override public LauncherMount mount() { return LauncherMount.PAD; }
+    @Override public float yaw() { return heading; }
+    @Override public long deployedAt() { return deployed; }
+    @Override public LaunchQueue queue() { return queue; }
+    @Override public void turnTo(float yaw, long now) {
+        if (turnedYaw(yaw, now) == heading) return;
+        heading = yaw;
+        deployed = now;
+        setChanged();
+    }
+
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return getBlockState().is(Content.LAUNCHER) ? ClientboundBlockEntityDataPacket.create(this) : null;
+    }
+
+    // Keep target, inventory, operator identity and cooldowns on the server.
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        var tag = new CompoundTag();
+        if (getBlockState().is(Content.LAUNCHER)) {
+            tag.putInt("rackWeapon", visualWeapon);
+            tag.putFloat("rackHeading", heading);
+            tag.putLong("rackSince", deployed);
+        }
+        return tag;
+    }
     private UUID owner;
     private final NonNullList<ItemStack> stock;
     private final int[] slots;
@@ -64,8 +104,16 @@ public final class Device extends BlockEntity implements WorldlyContainer {
         if (getBlockState().getBlock() != Content.LAUNCHER || !authorized(p)
                 || order.nuclear() || order.weapon() == WeaponType.BUNKER
                 || point.distanceToSqr(Vec3.atCenterOf(getBlockPos())) > VirtualFlights.RANGE * VirtualFlights.RANGE) return false;
+        long now = p.level().getGameTime();
+        if (now < ready || !queue.silent(now) || order.weapon().spec().rack() == null) return false;
+        if (visualWeapon != order.weapon().id()) {
+            visualWeapon = order.weapon().id();
+            deployed = now;
+        }
+        turnTo(ua.zentix.incoming.guidance.FlightController.anglesTo(position(), point)[0], now);
         mission = order;
         aim = point;
+        p.level().sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         setChanged();
         return true;
     }
@@ -204,7 +252,7 @@ public final class Device extends BlockEntity implements WorldlyContainer {
         Vec3 origin = Vec3.atCenterOf(getBlockPos()).add(0, 2, 0);
         if (origin.distanceToSqr(aim) > (VirtualFlights.RANGE + 5) * (VirtualFlights.RANGE + 5) || !w.getBlockState(getBlockPos().above()).isAir()) return;
         boolean grad = mission.weapon() == WeaponType.ROCKET;
-        int delay = grad ? FireGrad.launch(w, p, origin, aim, mission) : Orders.launch(w, origin, aim, mission, owner, p);
+        int delay = grad ? FireGrad.launch(w, p, origin, aim, mission, this) : Orders.fromPad(w, this, origin, aim, mission, owner, p);
         if (delay == 0) return;
         spend(Orders.ammunition(mission.weapon()), mission.count());
         ready = w.getGameTime() + delay;
@@ -273,6 +321,8 @@ public final class Device extends BlockEntity implements WorldlyContainer {
             out.store("target", Vec3.CODEC, aim);
         }
         out.putLong("ready", ready);
+        out.putFloat("rackHeading", heading);
+        out.putLong("rackSince", deployed);
     }
 
     @Override protected void loadAdditional(ValueInput in) {
@@ -285,5 +335,8 @@ public final class Device extends BlockEntity implements WorldlyContainer {
         aim = in.read("target", Vec3.CODEC).orElse(null);
         mission = aim == null ? null : in.read("mission", Loadout.CODEC).orElse(null);
         ready = in.getLongOr("ready", 0);
+        visualWeapon = in.getIntOr("rackWeapon", mission == null ? -1 : mission.weapon().id());
+        heading = in.getFloatOr("rackHeading", 0);
+        deployed = in.getLongOr("rackSince", 0);
     }
 }

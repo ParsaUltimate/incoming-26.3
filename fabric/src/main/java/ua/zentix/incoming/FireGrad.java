@@ -1,6 +1,7 @@
 package ua.zentix.incoming;
 
 import io.netty.buffer.ByteBuf;
+import ua.zentix.incoming.entity.Launcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
@@ -75,7 +76,7 @@ public record FireGrad() implements CustomPacketPayload {
             return;
         }
         Vec3 origin = player.getEyePosition().add(0, 2, 0);
-        int delay = launch(level, player, origin, point, choice);
+        int delay = launch(level, player, origin, point, choice, LaunchSite.mobile(player, choice.weapon(), point), !player.isCreative());
         if (delay == 0) {
             player.sendOverlayMessage(Component.translatable("incoming.launch_failed"));
             return;
@@ -86,6 +87,15 @@ public record FireGrad() implements CustomPacketPayload {
     }
 
     static int launch(ServerLevel level, ServerPlayer player, Vec3 origin, Vec3 point, Loadout choice) {
+        return launch(level, player, origin, point, choice, null);
+    }
+
+    static int launch(ServerLevel level, ServerPlayer player, Vec3 origin, Vec3 point, Loadout choice, Launcher rack) {
+        return launch(level, player, origin, point, choice, rack, false);
+    }
+
+    private static int launch(ServerLevel level, ServerPlayer player, Vec3 origin, Vec3 point, Loadout choice,
+                              Launcher rack, boolean paid) {
         int count = choice.count();
         if (VirtualFlights.get(level).size() + count > VirtualFlights.LIMIT
                 || origin.distanceToSqr(point) > 2048 * 2048) return 0;
@@ -105,7 +115,16 @@ public record FireGrad() implements CustomPacketPayload {
                     || player != null && !player.mayInteract(level, BlockPos.containing(aim))) {
                 return 0;
             }
-            rounds.add(GradRocket.queued(level, origin, aim, delay));
+            Vec3 rail = origin;
+            if (rack != null) {
+                var cell = rack.reserve(level.getGameTime(), delay, rack.rack().busyTicks());
+                rail = rack.railPoint(cell[0]);
+                delay = cell[1];
+                if (!FireGrad.loaded(level, rail, rail, 1) || !level.getWorldBorder().isWithinBounds(BlockPos.containing(rail))) return 0;
+            }
+            var rocket = GradRocket.queued(level, rail, aim, delay);
+            if (paid && i > 0) rocket.markPaid();
+            rounds.add(rocket);
             delay += level.getRandom().nextIntBetweenInclusive(8, 12);
         }
         for (var round : rounds) {

@@ -44,6 +44,13 @@ public final class GradRocket extends Entity {
     private static final Ballistics.Drag DRAG = Ballistics.Drag.of(1e-4);
     private Vec3 origin, target, initial;
     private int delay, elapsed;
+    private boolean paid;
+    void markPaid() { paid = true; }
+    boolean cancelPaid() {
+        boolean refund = paid && owner != null && initial == null && !isRemoved();
+        paid = false;
+        return refund;
+    }
     private Air weather;
     private Ballistics.Path path;
     private Vec3 approach;
@@ -108,6 +115,7 @@ public final class GradRocket extends Entity {
             return;
         }
         if (initial == null) {
+            paid = false;
             weather = Air.of(world);
             initial = launchVelocity(origin, target, weather,
                     new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()));
@@ -173,6 +181,7 @@ public final class GradRocket extends Entity {
         out.store("impact", Vec3.CODEC, target);
         out.putInt("delay", delay);
         out.putInt("elapsed", elapsed);
+        if (paid) out.putBoolean("paid", true);
         if (initial != null && weather != null) {
             out.store("velocity", Vec3.CODEC, initial);
             out.putDouble("direction", weather.wind().direction());
@@ -188,7 +197,8 @@ public final class GradRocket extends Entity {
         target = in.read("impact", Vec3.CODEC).orElse(null);
         initial = in.read("velocity", Vec3.CODEC).orElse(null);
         setInvisible(initial == null);
-        delay = Math.clamp(in.getIntOr("delay", 0), 0, 1250);
+        paid = initial == null && in.getBooleanOr("paid", false);
+        delay = Math.clamp(in.getIntOr("delay", 0), 0, 10000);
         elapsed = in.getIntOr("elapsed", 0);
         weather = new Air(new Wind(in.getDoubleOr("direction", 0), in.getDoubleOr("wind", 0)),
                 in.getDoubleOr("stability", 3), 0.5);
