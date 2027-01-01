@@ -48,6 +48,8 @@ if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
         grep -F INCOMING_WEAPONS_GRID_COMMANDS first.log
         grep -F INCOMING_WEAPONS_CAMERA first.log
         grep -F INCOMING_WEAPONS_EYES first.log
+        grep -F INCOMING_WEAPONS_DRILL first.log
+        grep -F INCOMING_WEAPONS_BURIED first.log
         grep -F INCOMING_WEAPONS_EXPOSURE first.log
         grep -F INCOMING_WEAPONS_COMPLETE first.log
         exit 0

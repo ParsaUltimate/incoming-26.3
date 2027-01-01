@@ -9,7 +9,7 @@ Use a JDK 25 installation. From the repository root, enter `fabric/`. Run the fo
 ```sh
 python3 resources.py --check
 ./gradlew clean build
-python3 check_jar.py build/libs/incoming-3.13.0-fabric.7-dev.jar
+python3 check_jar.py build/libs/incoming-3.13.0-fabric.8-dev.jar
 ./gradlew runClient
 ./gradlew runServer
 ```
@@ -39,6 +39,10 @@ The north-up map samples 81 × 81 client columns. The server resolves each selec
 
 When movement leaves simulation, eligible projectiles detach into per-level SavedData. Each retains UUID, trajectory, remaining delay and route progress. The level tick advances them round-robin with a soft 2 ms budget. An approach or survey can hold one of eight temporary ticket centers per level. Each ticket lasts 100 ticks. The approach renews the ticket across reattachment. A high ballistic arc waits until the final 100 ticks to request the destination. Arrival waits for the impact area. For Grad, the approach ticket follows the descending path at the requested height, including wind and round dispersion. There is no forced corridor of chunks. Detached flight cannot see unloaded obstacles or receive live camera control. Admission checks the current detached backlog against 512. This does not bound every queued live entity.
 
+## Bunker penetration
+
+Conventional B-2 bombs use the final fall direction and the article’s nominal impact speed. A loaded block path integrates the shared material law over collision shapes, including fluids and voids. The server advances 0.05 seconds at a time, clears completed bore steps and tests bodies along each segment. Reloading replans from the saved direction, speed and accumulated solid length. The bomb retains its blast progress while the cavity, rubble and surface bowl advance one horizontal slice per tick. The depth estimate uses the lower median of eight neighboring columns. Storage blocks and impenetrable materials are protected. The immediate entity impulse uses a scaled vanilla explosion. Nuclear payloads detonate at ground contact. The carrier still follows a simplified release trajectory.
+
 ## Terrain, exposure and rendering
 
 A burst records soil, location, wind and clock state. A pressure shell tests nearby entities for cover. A separate queue processes crater and surface damage in available chunks, including after restart. It uses the shared crater, pressure and thermal models. Work is checked between batches at 192 units, 64 scans or 2 ms per level tick. The deadline is soft. A single column can exceed the budget. Events expire after seven model days. Unavailable columns can expire unfinished. Disabling block damage discards queued terrain work. Disabling nuclear effects clears event history on tick.
@@ -65,7 +69,7 @@ The 26.3 RenderPearl pipeline ray marches the ring, dome, column and skirt of th
 | Designator | Settings, zoom, selection, lock cue, survey, map pan and routes | Full reference screen, distant tile streaming, aircraft and player lists |
 | Shahed, Lancet, cruise missile | Scoped and map orders, ammunition, conventional routes, gimballed drone targeting, Lancet orbit, virtual flight, distant telemetry and camera cycling | Full aerodynamics, distant terrain tiles, cross-dimensional tracking and terrain following |
 | Grad | 40-round packs, timed salvo, wind, virtual flight, save and restore, OBJ flight and launch cue | Physical rack, refunds, full staged impacts and propagation |
-| B-2 and bunker bomb | Carrier, release, block shapes, material table and penetration model | Full release solver, buried blast and staged drilling |
+| B-2 and bunker bomb | Carrier, release, angled bore, void sensor, staged cavity, crushing and surface breakout | Reference drop solver, fracture, chimney collapse, ground shock and debris |
 | ICBM and carrier warheads | Review, optional second key, timed arc, pressure wave, crater, trinitite, rain, contamination, burns, retinal damage, illness, material shielding, Geiger and deferred column work | Full blast field, thermal transport, distant terrain shadows and late delivery comparison |
 | SAM, sirens and launchers | Radar and loaded LOS, online teams, interceptor assignment, reload, hoppers, warnings, links and redstone | Remote tracks, radar display, offline teams, multi-battery scheduling, reload animation and offline launch policy |
 | Terrain and power | Grid nodes, district cascades, damage-based restoration, 19 lamp pairs, tagged pressure damage, fuel pools and ignition | Redstone edge cases, player-built power, original structural solver and persistent pulse traversal |
@@ -105,6 +109,6 @@ export INCOMING_TEST_EULA=accepted
 * The pair test connects two non-operator clients to a loopback server. It checks one payment, ownership and visibility on both clients. Offline-mode test connections do not test production authentication.
 * The single-client test covers startup, editor, settings clamp, permission denial, scoped Grad, payment, impact, linked redstone launch, cloud geometry submission, map and camera. Audio is muted. Geometry submission alone cannot verify pixels.
 * The salvo test reloads 30 shots and device inventories. The range test restarts a two-waypoint 1,024-block flight, checks UUID, impact and cleanup, and restores a separate event with unfinished terrain work. A follow-up salvo checks that all eight Grad rounds reappear near their individual approaches at a nominal 1,984 blocks. A separate 800-tick ICBM arc must reach a distant glass target, damage it and create a burst event. The dose comparison advances model time and uses a simulated player in open air, under a narrow roof and inside a stone enclosure.
-* The weapon test covers air defense, hoppers, outages, conventional orders, bomb release, nuclear rules and terrain, commands, camera ownership and targeting rays, Lancet dive and key validation. It also checks lamp property round trips, grid commands, fuel spill serialization, relighting, suppression, cleanup, block tags and four layers of glass above a shield. A simulated player tests the effect of an iron wall, gaze direction, retinal damage, burns, milk, reduced health and blocked healing. A cow and a zombie exercise mob susceptibility.
+* The weapon test covers air defense, hoppers, outages, conventional orders, bomb release, angled penetration, a void behind a slab, bedrock, saved drilling and cavity state, the block damage switch, nuclear rules and terrain, commands, camera ownership and targeting rays, Lancet dive and key validation. It also checks lamp property round trips, grid commands, fuel spill serialization, relighting, suppression, cleanup, block tags and four layers of glass above a shield. A simulated player tests the effect of an iron wall, gaze direction, retinal damage, burns, milk, reduced health and blocked healing. A cow and a zombie exercise mob susceptibility.
 
 Inspect the [Fabric workflow](https://github.com/ParsaUltimate/incoming-26.3/actions/workflows/fabric.yml) for the result on each commit. Independent local probes also exercise a 100-round save and a yield-100 slab. Single-run timings are environment-specific. Comparative tick time, network traffic, GPU frame time, audio and visual parity remain open. Port the remaining original GameTests, scenario runners and scene comparisons before release.

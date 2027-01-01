@@ -70,6 +70,7 @@ public final class Strike extends Entity {
     int leg() { return route.index(); }
     private int age, delay, duration, dropTick;
     private boolean air, detached;
+    private BunkerDrill drill;
     private final FlightController steering = new FlightController(0, 0);
 
     public Strike(EntityType<? extends Strike> type, Level level) { super(type, level); }
@@ -199,7 +200,10 @@ public final class Strike extends Entity {
         double distance = target.subtract(position()).horizontalDistance();
         var phase = FlightPhase.CRUISE;
         int eta = (int)Math.ceil(position().distanceTo(target) / Math.max(1, velocity.length()));
-        if (weapon == WeaponType.NUKE) {
+        if (drill != null) {
+            phase = FlightPhase.DRILL;
+            eta = 0;
+        } else if (weapon == WeaponType.NUKE) {
             eta = Math.max(0, duration - age);
             phase = age <= 20 ? FlightPhase.BOOST : eta <= 100 ? FlightPhase.TERMINAL : FlightPhase.CRUISE;
         } else if (weapon == WeaponType.LOITER) {
@@ -246,6 +250,10 @@ public final class Strike extends Entity {
         }
         if (getType() == Content.SAM_SHOT) { pursue(w); return; }
         if (!virtual && !highArc() && dropTick == 0) VirtualFlights.sustain(w, position(), target);
+        if (drill != null) {
+            drill.tick(w, this);
+            return;
+        }
         if (track != null && owner != null && w.getPlayerByUUID(owner) instanceof net.minecraft.server.level.ServerPlayer pilot
                 && (getType() == Content.DRONE || getType() == Content.LOITER)) follow(w, pilot);
         if (!route.finished()) {
@@ -331,8 +339,9 @@ public final class Strike extends Entity {
         double t = Math.min(1, (double) age / Math.max(1, duration));
         Vec3 next = origin.lerp(target, t);
         next = new Vec3(next.x, origin.y + (target.y - origin.y) * t * t, next.z);
+        velocity = next.subtract(position());
         moveTo(w, next, true);
-        if (t == 1 && !isRemoved()) impact(w, target);
+        if (t == 1 && drill == null && !isRemoved()) impact(w, target);
     }
 
     private void pursue(ServerLevel w) {
@@ -377,7 +386,13 @@ public final class Strike extends Entity {
                 || !w.getWorldBorder().isWithinBounds(BlockPos.containing(at))) { discard(); return; }
         if (getType() == Content.BOMB) {
             sound(w, ModSounds.BOMB_IMPACT);
-            at = BunkerPath.resolve(w, at, this);
+            if (yieldKt() == 0) {
+                Vec3 axis = velocity.lengthSqr() > 1e-8 ? velocity.normalize() : new Vec3(0,-1,0);
+                drill = new BunkerDrill(axis, ua.zentix.incoming.strike.WeaponSpec.BUNKER.payload().article().impact().speed());
+                setPos(at);
+                Impact.send(w, at, 1);
+                return;
+            }
         }
         if (yieldKt() > 0) {
             if (w.getGameRules().get(WorldRules.NUCLEAR)) {
@@ -412,6 +427,7 @@ public final class Strike extends Entity {
         out.store("target", Vec3.CODEC, target);
         out.store("velocity", Vec3.CODEC, velocity);
         if (owner != null) out.store("owner", UUIDUtil.CODEC, owner);
+        if (drill != null) drill.save(out);
         out.putDouble("chased", chased);
         if (track != null) out.store("track", UUIDUtil.CODEC, track);
         out.putInt("age", age);
@@ -438,7 +454,8 @@ public final class Strike extends Entity {
         if (origin != null && target != null) entityData.set(RELEASE, Math.max(0, (int) Math.ceil((origin.subtract(target).horizontalDistance() - 145) / 12)));
         entityData.set(YIELD, Math.clamp(in.getIntOr("yield", 0), 0, Loadout.Nuke.MAX_YIELD));
         entityData.set(START, (int) level().getGameTime() - age + delay);
-        setInvisible(delay > 0);
+        drill = getType() == Content.BOMB ? BunkerDrill.load(in) : null;
+        setInvisible(delay > 0 || drill != null && drill.spent());
         steering.set(getYRot(), getXRot());
     }
 }

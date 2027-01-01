@@ -24,7 +24,7 @@ final class WeaponsProbe {
     private final BlockPos radar = new BlockPos(8, 201, 0);
     private final BlockPos station = new BlockPos(5, 205, 4);
     private final BlockPos lamp = station.east(2);
-    private boolean released, flying;
+    private boolean released, flying, drilling, buried;
 
     void register() {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
@@ -73,8 +73,19 @@ final class WeaponsProbe {
         flying |= projectiles.stream().anyMatch(e -> e.airborne() && owner.equals(e.owner()));
         var bombs = w.getEntities(Content.BOMB, e -> true);
         released |= !bombs.isEmpty();
+        for (var bomb : bombs) {
+            if (bomb.isInvisible()) buried = true;
+            else if (bomb.status().phase() == ua.zentix.incoming.entity.FlightPhase.DRILL) {
+                drilling = true;
+                if (!checkedDrill) checkDrill(w, bomb);
+            }
+        }
         if (!projectiles.isEmpty() || !bombs.isEmpty()) return;
         if (!flying || kind == WeaponType.BUNKER && !released) throw new AssertionError("No flight " + kind);
+        if (kind == WeaponType.BUNKER) {
+            if (!drilling || !buried || !checkedDrill) throw new AssertionError("Missing underground phase");
+            System.out.println("INCOMING_WEAPONS_DRILL staged=true persisted=true");
+        }
         if (kind == WeaponType.NUKE) {
             var bursts = w.getEntities(Content.BURST, b -> b.yieldKt() == 1);
             if (bursts.size() != 1) throw new AssertionError("Missing burst");
@@ -396,5 +407,60 @@ final class WeaponsProbe {
         history.clear();
         System.out.println("INCOMING_WEAPONS_EXPOSURE behind=" + behind + " clear=" + clear
                 + " burnCap=1 recovery=true milk=true manifest=true healingBlocked=true mob=true undead=false rules=true");
+    }
+
+    private boolean checkedDrill;
+
+    private void checkDrill(net.minecraft.server.level.ServerLevel w, Strike bomb) {
+        var errors = net.minecraft.util.ProblemReporter.DISCARDING;
+        var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(errors, w.registryAccess());
+        bomb.saveWithoutId(out);
+        var copy = new Strike(Content.BOMB, w);
+        copy.load(net.minecraft.world.level.storage.TagValueInput.create(errors, w.registryAccess(), out.buildResult()));
+        if (copy.status().phase() != ua.zentix.incoming.entity.FlightPhase.DRILL || !copy.position().equals(bomb.position()))
+            throw new AssertionError("Lost bore on reload");
+        var p = new BlockPos(24, 246, 30);
+        var down = new Vec3(0, -1, 0);
+        var top = Vec3.atBottomCenterOf(p.above());
+        for (int i = 0; i < 24; i++) w.setBlockAndUpdate(p.below(i), (i < 6 ? Blocks.GLASS : Blocks.AIR).defaultBlockState());
+        var voidPath = BunkerPath.plan(w, top, down, 350, 0);
+        if (voidPath.end() != BunkerPath.Path.End.VOID || Math.abs(voidPath.length() - 6 - BunkerPath.voidDepth()) > 1e-5)
+            throw new AssertionError("Void sensor " + voidPath.end() + " " + voidPath.length());
+        w.setBlockAndUpdate(p.below(2), Blocks.BEDROCK.defaultBlockState());
+        var stopped = BunkerPath.plan(w, top, down, 350, 0);
+        if (stopped.end() != BunkerPath.Path.End.REST || stopped.length() != 2) throw new AssertionError("Bedrock crossed");
+        var oblique = BunkerPath.plan(w, top, new Vec3(1, -1, 0).normalize(), 350, 0);
+        if (oblique.steps().size() < 2 || oblique.steps().get(1).pos().getX() != p.getX() + 1)
+            throw new AssertionError("Angle ignored");
+        for (int i = 0; i < 6; i++) w.setBlockAndUpdate(p.below(i), Blocks.AIR.defaultBlockState());
+        // Place a charge below a high roof to test a contained cavity separately from bore travel.
+        var center = new BlockPos(24, 238, 24);
+        for (int x : new int[]{-2,0,2}) for (int z : new int[]{-2,0,2})
+            w.setBlockAndUpdate(center.offset(x, 18, z), Blocks.STONE.defaultBlockState());
+        for (int x : new int[]{0,1,5}) w.setBlockAndUpdate(center.east(x), Blocks.STONE.defaultBlockState());
+        w.setBlockAndUpdate(center.west(), Blocks.BEDROCK.defaultBlockState());
+        var rules = w.getGameRules();
+        rules.set(WorldRules.DESTRUCTION, false, w.getServer());
+        var protectedBomb = new Strike(Content.BOMB, w);
+        protectedBomb.setPos(Vec3.atCenterOf(center));
+        new BunkerDrill(down, 0).tick(w, protectedBomb);
+        if (!protectedBomb.isRemoved() || w.getBlockState(center).isAir()) throw new AssertionError("Damage switch");
+        rules.set(WorldRules.DESTRUCTION, true, w.getServer());
+        var buriedBomb = new Strike(Content.BOMB, w);
+        buriedBomb.setPos(Vec3.atCenterOf(center));
+        var work = new BunkerDrill(down, 0);
+        work.tick(w, buriedBomb);
+        if (!work.spent() || buriedBomb.isRemoved()) throw new AssertionError("Cavity was not staged");
+        var state = net.minecraft.world.level.storage.TagValueOutput.createWithContext(errors, w.registryAccess());
+        work.save(state);
+        work = BunkerDrill.load(net.minecraft.world.level.storage.TagValueInput.create(errors, w.registryAccess(), state.buildResult()));
+        if (work == null || !work.spent()) throw new AssertionError("Lost cavity on reload");
+        for (int i=0; i<100 && !buriedBomb.isRemoved(); i++) work.tick(w, buriedBomb);
+        if (!buriedBomb.isRemoved() || !w.getBlockState(center).isAir() || !w.getBlockState(center.east()).isAir()
+                || !w.getBlockState(center.east(5)).is(Blocks.COBBLESTONE)
+                || !w.getBlockState(center.west()).is(Blocks.BEDROCK) || !w.getBlockState(center.above(18)).is(Blocks.STONE))
+            throw new AssertionError("Contained cavity " + w.getBlockState(center) + " " + w.getBlockState(center.east(5)));
+        System.out.println("INCOMING_WEAPONS_BURIED protected=true void=true oblique=true bedrock=true crush=true restored=true");
+        checkedDrill = true;
     }
 }
