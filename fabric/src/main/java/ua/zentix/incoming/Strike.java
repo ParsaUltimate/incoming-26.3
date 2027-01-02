@@ -22,6 +22,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.guidance.Route;
+import ua.zentix.incoming.guidance.BombDrop;
+import ua.zentix.incoming.util.Air;
 import ua.zentix.incoming.guidance.Homing;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.strike.Loadout;
@@ -37,6 +39,7 @@ public final class Strike extends Entity {
     private static final EntityDataAccessor<Boolean> AIR = SynchedEntityData.defineId(Strike.class, EntityDataSerializers.BOOLEAN);
     private Vec3 origin, target;
     private GuidedFlight pilot;
+    private BomberFlight bomber;
     private Vec3 velocity = Vec3.ZERO;
     private UUID owner, track;
     private double chased;
@@ -84,6 +87,9 @@ public final class Strike extends Entity {
         return row == null ? null : row.weapon();
     }
     private BunkerDrill drill;
+    private BlockPos underground;
+
+    void bunkerGoal(BlockPos goal) { underground = goal; }
 
     public Strike(EntityType<? extends Strike> type, Level level) { super(type, level); }
 
@@ -124,7 +130,6 @@ public final class Strike extends Entity {
             case NUKE -> Content.BALLISTIC;
             default -> throw new IllegalArgumentException("Grad uses its own entity");
         };
-        if (type == Content.BOMBER) from = new Vec3(from.x, Math.max(from.y, aim.y + 170), from.z);
         var e = new Strike(type, world);
         e.route = route;
         if (type == Content.MISSILE || type == Content.DRONE || type == Content.LOITER) {
@@ -133,6 +138,11 @@ public final class Strike extends Entity {
         }
         e.setup(from, aim, owner, delay, order.nuclear() ? order.nuke().yieldKt() : 0,
                 order.nuke().airBurst() && type != Content.BOMBER);
+        if (type == Content.BOMBER) {
+            e.bomber = new BomberFlight(from, aim, route, Vec3.ZERO, Air.of(world), world.getRandom().nextBoolean() ? 1 : -1);
+            e.snapTo(from, e.bomber.flight.yaw(), 0);
+            e.entityData.set(RELEASE, e.bomber.untilDrop(route.remaining(from, aim)));
+        }
         if (e.pilot != null) e.snapTo(from, e.pilot.flight().yaw(), e.pilot.flight().pitch());
         if (type == Content.BALLISTIC) e.duration = world.getGameRules().get(WorldRules.FLIGHT);
         return e;
@@ -145,7 +155,6 @@ public final class Strike extends Entity {
         this.delay = delay;
         this.air = air;
         entityData.set(AIR, air);
-        entityData.set(RELEASE, Math.max(0, (int) Math.ceil((from.subtract(aim).horizontalDistance() - 145) / 12)));
         entityData.set(YIELD, yield);
         entityData.set(START, (int) level().getGameTime() + delay);
         setInvisible(delay > 0);
@@ -227,7 +236,12 @@ public final class Strike extends Entity {
             eta = Math.max(0, duration - age);
             phase = age <= 20 ? FlightPhase.BOOST : eta <= 100 ? FlightPhase.TERMINAL : FlightPhase.CRUISE;
         } else if (getType() == Content.BOMBER) {
-            if (dropTick > 0) phase = FlightPhase.EGRESS;
+            if (dropTick > 0) {
+                phase = FlightPhase.EGRESS;
+                eta = 0;
+            } else if (bomber != null) {
+                eta = delay + bomber.untilDrop(route.remaining(position(), target)) + BomberFlight.LAW.fallTicks();
+            }
         } else if (pilot != null) {
             phase = pilot.phase();
             eta = delay + pilot.remaining();
@@ -249,7 +263,7 @@ public final class Strike extends Entity {
     void advance(ServerLevel w, boolean virtual) {
         detached = virtual;
         if (origin == null || target == null || !origin.isFinite() || !target.isFinite()
-                || origin.distanceToSqr(target) > 5000 * 5000 || !velocity.isFinite() || age > 74000) {
+                || origin.distanceToSqr(target) > (getType() == Content.BOMBER ? FlightStatus.CARRIER_LIMIT * FlightStatus.CARRIER_LIMIT : 5000 * 5000) || !velocity.isFinite() || age > 74000) {
             discard();
             return;
         }
@@ -281,17 +295,12 @@ public final class Strike extends Entity {
             advanceGuided(w);
             return;
         }
-        if (getType() == Content.BOMBER && !route.finished()) {
-            route.update(position(), 13);
-            if (!route.finished()) {
-                var wp = route.current();
-                var goal = new Vec3(wp.x, origin.y, wp.z);
-                moveTo(w, position().add(goal.subtract(position()).normalize().scale(12)), false);
-                return;
-            }
+        if (bomber != null) {
+            if (bomber.exhausted()) discard();
+            else if (getType() == Content.BOMBER) carrier(w);
+            else fall(w);
+            return;
         }
-        if (getType() == Content.BOMBER) { carrier(w); return; }
-        if (getType() == Content.BOMB) { fall(w); return; }
         if (getType() == Content.BALLISTIC) {
             double t = Math.min(1, (double) age / Math.max(1, duration));
             Vec3 next = origin.lerp(target, t * t * (3 - 2 * t)).add(0, Math.sin(Math.PI * t) * 800, 0);
@@ -354,32 +363,68 @@ public final class Strike extends Entity {
     }
 
     private void carrier(ServerLevel w) {
-        if (dropTick > 0) {
-            if (age - dropTick > 40) discard();
-            else moveTo(w, position().add(velocity), false);
-            return;
-        }
-        Vec3 horizontal = target.subtract(position()).horizontal();
-        Vec3 step = horizontal.normalize().scale(12);
-        if (horizontal.length() <= 145) {
-            entityData.set(RELEASE, age);
-            Strike bomb = new Strike(Content.BOMB, w);
-            bomb.setup(position().add(0, -4, 0), target, owner, 0, yieldKt(), false);
-            bomb.duration = Math.max(12, (int) Math.ceil(horizontal.length() / 10));
+        Vec3 surface = dropTick > 0 ? target : BomberFlight.surface(w, target);
+        if (dropTick == 0 && bomber.release(position(), surface, route)) {
+            Vec3 start = position().add(0, -BombDrop.DROP_BELOW, 0);
+            var bomb = new Strike(Content.BOMB, w);
+            bomb.setup(start, surface, owner, 0, yieldKt(), false);
+            bomb.underground = underground;
+            bomb.velocity = bomber.velocity();
+            bomb.bomber = new BomberFlight(start, surface, bomb.route, bomb.velocity, bomber.weather(), 1);
+            bomb.snapTo(start, bomb.bomber.flight.yaw(), bomb.bomber.flight.pitch());
             if (detached) VirtualFlights.park(w, bomb);
             else if (!w.addFreshEntity(bomb)) { discard(); return; }
             dropTick = age;
+            entityData.set(RELEASE, age);
         }
-        moveTo(w, position().add(step), false);
+        int egress = dropTick > 0 ? age - dropTick : -1;
+        if (egress >= BomberFlight.LAW.egressTicks() || detached && egress >= 0) {
+            discard();
+            return;
+        }
+        if (egress < 0) {
+            int eta = bomber.untilDrop(route.remaining(position(), surface));
+            // Keep the doors shut on a missed approach.
+            int predicted = eta == 0 ? age + 10 : age + eta;
+            if (Math.abs(predicted - entityData.get(RELEASE)) > 1) entityData.set(RELEASE, predicted);
+        }
+        moveAirframe(w, bomber.fly(position(), surface, route, egress), false);
     }
 
     private void fall(ServerLevel w) {
-        double t = Math.min(1, (double) age / Math.max(1, duration));
-        Vec3 next = origin.lerp(target, t);
-        next = new Vec3(next.x, origin.y + (target.y - origin.y) * t * t, next.z);
-        velocity = next.subtract(position());
-        moveTo(w, next, true);
-        if (t == 1 && drill == null && !isRemoved()) impact(w, target);
+        Vec3 step = bomber.fall(position(), underground == null ? target : Vec3.atCenterOf(underground));
+        if (position().distanceTo(target) <= bomber.speed() + BombDrop.REACH_PAD) {
+            velocity = step;
+            setYRot(bomber.flight.yaw());
+            setXRot(bomber.flight.pitch());
+            impact(w, target);
+            return;
+        }
+        moveAirframe(w, step, true);
+    }
+
+    private void moveAirframe(ServerLevel w, Vec3 step, boolean payload) {
+        Vec3 next = position().add(step);
+        if (!next.isFinite() || !w.getWorldBorder().isWithinBounds(BlockPos.containing(next))) {
+            discard();
+            return;
+        }
+        velocity = step;
+        setYRot(bomber.flight.yaw());
+        setXRot(bomber.flight.pitch());
+        if (payload) {
+            Vec3 nose = bomber.flight.forward().scale(BombDrop.NOSE);
+            Vec3 from = position().add(nose.scale(0.5)), to = next.add(nose);
+            if (FireGrad.loaded(w, from, to, 1)) {
+                var hit = w.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this));
+                if (hit.getType() != HitResult.Type.MISS) { impact(w, hit.getLocation()); return; }
+            }
+        }
+        if (!detached && (!w.isPositionEntityTicking(BlockPos.containing(next))
+                || !FireGrad.loaded(w, position(), next, 1))) {
+            if (dropTick > 0) discard();
+            else VirtualFlights.park(w, this, next);
+        } else setPos(next);
     }
 
     private void pursue(ServerLevel w) {
@@ -426,7 +471,7 @@ public final class Strike extends Entity {
             sound(w, ModSounds.BOMB_IMPACT);
             if (yieldKt() == 0) {
                 Vec3 axis = velocity.lengthSqr() > 1e-8 ? velocity.normalize() : new Vec3(0,-1,0);
-                drill = new BunkerDrill(axis, ua.zentix.incoming.strike.WeaponSpec.BUNKER.payload().article().impact().speed());
+                drill = new BunkerDrill(axis, velocity.length() * 20);
                 setPos(at);
                 Impact.send(w, at, 1);
                 return;
@@ -465,7 +510,9 @@ public final class Strike extends Entity {
         out.store("target", Vec3.CODEC, target);
         out.store("velocity", Vec3.CODEC, velocity);
         if (owner != null) out.store("owner", UUIDUtil.CODEC, owner);
+        if (underground != null) out.store("bunkerGoal", BlockPos.CODEC, underground);
         if (drill != null) drill.save(out);
+        if (bomber != null && drill == null) out.store("bombing", net.minecraft.nbt.CompoundTag.CODEC, bomber.save());
         if (pilot != null) out.store("autopilot", net.minecraft.nbt.CompoundTag.CODEC, pilot.save());
         out.putDouble("chased", chased);
         if (track != null) out.store("track", UUIDUtil.CODEC, track);
@@ -492,10 +539,15 @@ public final class Strike extends Entity {
         dropTick = in.getIntOr("drop", 0);
         air = in.getBooleanOr("air", false);
         entityData.set(AIR, air);
-        if (origin != null && target != null) entityData.set(RELEASE, Math.max(0, (int) Math.ceil((origin.subtract(target).horizontalDistance() - 145) / 12)));
         entityData.set(YIELD, Math.clamp(in.getIntOr("yield", 0), 0, Loadout.Nuke.MAX_YIELD));
         entityData.set(START, (int) level().getGameTime() - age + delay);
+        underground = in.read("bunkerGoal", BlockPos.CODEC).orElse(null);
         drill = getType() == Content.BOMB ? BunkerDrill.load(in) : null;
+        if (drill == null && origin != null && target != null && (getType() == Content.BOMBER || getType() == Content.BOMB)) {
+            bomber = new BomberFlight(position(), target, route, velocity, Air.of(level()), 1);
+            in.read("bombing", net.minecraft.nbt.CompoundTag.CODEC).ifPresent(bomber::load);
+            entityData.set(RELEASE, dropTick > 0 ? dropTick : age + bomber.untilDrop(route.remaining(position(), target)));
+        }
         setInvisible(delay > 0 || drill != null && drill.spent());
         if (level() instanceof ServerLevel world && (getType() == Content.MISSILE || getType() == Content.DRONE || getType() == Content.LOITER)
                 && target != null && origin != null) {

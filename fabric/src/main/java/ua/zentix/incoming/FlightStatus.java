@@ -23,12 +23,19 @@ import ua.zentix.incoming.strike.WeaponType;
 
 /** Operator telemetry survives a transition between the entity tracker and virtual flight. */
 public record FlightStatus(long tick, List<Row> rows) implements CustomPacketPayload {
+    // Operator route up to 30,000 plus the off-map lead and room for a second approach.
+    static final double CARRIER_LIMIT = 45000;
+    private static boolean within(Vec3 position, Vec3 target, boolean carrier) {
+        double limit = carrier ? CARRIER_LIMIT : 8192;
+        return position.distanceToSqr(target) <= limit * limit;
+    }
+
     public static final int PERIOD = 5, LIMIT = 128;
     public static final Type<FlightStatus> TYPE = new Type<>(Incoming.id("flight_status"));
     public record Row(UUID id, WeaponType weapon, Vec3 position, Vec3 target, int phaseId, int eta, boolean nuclear) {
         public FlightPhase phase() { return FlightPhase.byId(phaseId); }
         public Row {
-            if (!position.isFinite() || !target.isFinite() || position.distanceToSqr(target) > 8192.0 * 8192
+            if (!position.isFinite() || !target.isFinite() || !within(position, target, weapon == WeaponType.BUNKER)
                     || eta < 0 || eta > 100000 || phaseId < 0 || phaseId >= FlightPhase.values().length)
                 throw new IllegalArgumentException("Invalid flight status");
         }
@@ -86,7 +93,7 @@ public record FlightStatus(long tick, List<Row> rows) implements CustomPacketPay
         if (rows == null || rows.size() >= LIMIT) return;
         Vec3 target = e instanceof Strike s ? s.aim() : ((GradRocket)e).aim();
         if (target == null || !target.isFinite() || !e.position().isFinite()
-                || e.position().distanceToSqr(target) > 8192.0 * 8192) return;
+                || !within(e.position(), target, e.getType() == Content.BOMBER)) return;
         var row = e instanceof Strike s ? s.status() : ((GradRocket)e).status();
         if (row != null) rows.add(row);
     }

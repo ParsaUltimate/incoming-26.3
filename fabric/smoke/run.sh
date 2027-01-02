@@ -39,6 +39,19 @@ touch run/incoming-smoke-only
 if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
     echo 'eula=true' >run/eula.txt
     printf 'server-ip=127.0.0.1\nserver-port=0\nview-distance=3\nsimulation-distance=3\n' >run/server.properties
+    if [[ ${1:-} == --bomber ]]; then
+        touch run/bomber-only
+        echo 'pause-when-empty-seconds=-1' >>run/server.properties
+        timeout 7m ./gradlew runServer --console=plain | tee first.log
+        grep -F INCOMING_BOMBER_SAVED first.log
+        touch run/verify-reload
+        timeout 7m ./gradlew runServer --console=plain | tee second.log
+        grep -F INCOMING_BOMBER_DROP second.log
+        touch run/verify-hold
+        timeout 7m ./gradlew runServer --console=plain | tee held.log
+        grep -F INCOMING_BOMBER_IMPACT held.log
+        exit 0
+    fi
     if [[ ${1:-} == --course ]]; then
         touch run/course-only
         echo 'pause-when-empty-seconds=-1' >>run/server.properties
@@ -55,6 +68,9 @@ if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
         grep -F INCOMING_WEAPONS_GRID_COMMANDS first.log
         grep -F INCOMING_WEAPONS_CAMERA first.log
         grep -F INCOMING_WEAPONS_EYES first.log
+        grep -F INCOMING_WEAPONS_OBSTRUCTION first.log
+        grep -F INCOMING_WEAPONS_APPROACH first.log
+        grep -F INCOMING_WEAPONS_FALL first.log
         grep -F INCOMING_WEAPONS_DRILL first.log
         grep -F INCOMING_WEAPONS_BURIED first.log
         grep -F INCOMING_WEAPONS_EXPOSURE first.log

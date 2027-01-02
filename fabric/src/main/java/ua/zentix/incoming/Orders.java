@@ -110,21 +110,21 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
                 return;
             }
         }
-        execute(p, held, order, point, false, via, sight == null ? null : sight.subject());
+        execute(p, held, order, point, false, via, sight == null ? null : sight.subject(), map != null);
     }
 
     static boolean execute(ServerPlayer p, net.minecraft.world.item.ItemStack held, Loadout order, Vec3 point, boolean warning) {
-        return execute(p, held, order, point, warning, Waypoints.NONE, null);
+        return execute(p, held, order, point, warning, Waypoints.NONE, null, false);
     }
 
     private static boolean execute(ServerPlayer p, net.minecraft.world.item.ItemStack held, Loadout order, Vec3 point,
-                                   boolean warning, Waypoints via, UUID sighted) {
+                                   boolean warning, Waypoints via, UUID sighted, boolean surfaceOrder) {
         var w = p.level();
         var inventory = p.getInventory();
         Item item = ammunition(order.weapon());
         boolean extra = order.nuclear() && order.weapon() != WeaponType.NUKE;
         if (!p.isCreative() && (shortage(p, item, order.count()) || extra && shortage(p, Content.NUCLEAR_WARHEAD, 1))) return false;
-        int wait = launch(w, p.getEyePosition().add(0, 2, 0), point, order, p.getUUID(), p, warning, via, sighted, LaunchOrders.mobile(p, order.weapon(), point), !p.isCreative());
+        int wait = launch(w, p.getEyePosition().add(0, 2, 0), point, order, p.getUUID(), p, warning, via, sighted, LaunchOrders.mobile(p, order.weapon(), point), !p.isCreative(), surfaceOrder);
         if (wait == 0) {
             p.sendOverlayMessage(Component.translatable("incoming.launch_failed"));
             return false;
@@ -168,15 +168,15 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
 
     static int launch(ServerLevel world, Vec3 from, Vec3 point, Loadout order, UUID owner,
                       ServerPlayer actor, boolean warning, Waypoints via) {
-        return launch(world, from, point, order, owner, actor, warning, via, null, null, false);
+        return launch(world, from, point, order, owner, actor, warning, via, null, null, false, false);
     }
 
     static int fromPad(ServerLevel world, Launcher pad, Vec3 from, Vec3 point, Loadout order, UUID owner, ServerPlayer p) {
-        return launch(world, from, point, order, owner, p, false, Waypoints.NONE, null, pad, false);
+        return launch(world, from, point, order, owner, p, false, Waypoints.NONE, null, pad, false, false);
     }
 
     private static int launch(ServerLevel world, Vec3 from, Vec3 point, Loadout order, UUID owner,
-                              ServerPlayer actor, boolean warning, Waypoints via, UUID sighted, Launcher rack, boolean paid) {
+                              ServerPlayer actor, boolean warning, Waypoints via, UUID sighted, Launcher rack, boolean paid, boolean surfaceOrder) {
         if (order.weapon() == WeaponType.ROCKET || !from.isFinite() || !point.isFinite()
                 || VirtualFlights.get(world).size() + order.count() > VirtualFlights.LIMIT
                 || from.distanceToSqr(point) > (VirtualFlights.RANGE + 5) * (VirtualFlights.RANGE + 5) || (order.nuclear() && !world.getGameRules().get(WorldRules.NUCLEAR))) return 0;
@@ -201,14 +201,28 @@ public record Orders(WeaponType weapon) implements CustomPacketPayload {
                 delay = cell[1];
                 if (!FireGrad.loaded(world, rail, rail, 1) || !world.getWorldBorder().isWithinBounds(BlockPos.containing(rail))) return 0;
             }
-            var route = LaunchOrders.route(rack, order.weapon().spec(), rail, aim, via, seed, i, order.count());
+            ua.zentix.incoming.guidance.Route route;
+            BlockPos underground = null;
+            if (order.weapon() == WeaponType.BUNKER) {
+                Vec3 surface = BomberFlight.surface(world, aim);
+                if (actor != null && !actor.mayInteract(world, BlockPos.containing(surface))) return 0;
+                if (!surfaceOrder && surface.y - aim.y >= 4) underground = pos;
+                aim = surface;
+                var approach = BomberFlight.approach(from, aim, via);
+                rail = approach.start();
+                route = approach.route();
+                if (!world.getWorldBorder().isWithinBounds(BlockPos.containing(rail))) return 0;
+            } else route = LaunchOrders.route(rack, order.weapon().spec(), rail, aim, via, seed, i, order.count());
             var strike = Strike.queue(world, rail, aim, order, owner, delay, rack, route);
+            if (underground != null) strike.bunkerGoal(underground);
             if (paid && i > 0 && !order.nuclear()) strike.markPaid();
             if (sighted != null) strike.sight(sighted);
             rounds.add(strike);
             delay += order.weapon().spec().salvoGap(rng);
         }
-        for (var round : rounds) {
+        if (order.weapon() == WeaponType.BUNKER) {
+            for (var round : rounds) VirtualFlights.park(world, round);
+        } else for (var round : rounds) {
             if (!world.addFreshEntity(round)) {
                 rounds.forEach(Strike::discard);
                 return 0;

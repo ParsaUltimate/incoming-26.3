@@ -139,12 +139,15 @@ final class VirtualFlights extends SavedData {
 
     int clear(ServerLevel w, UUID owner) {
         hydrate(w);
-        int before = flights.size();
-        flights.removeIf(e -> owner == null || e instanceof Strike s && owner.equals(s.owner())
+        var removed = flights.stream().filter(e -> owner == null || e instanceof Strike s && owner.equals(s.owner())
                 && s.yieldKt() == 0 && s.getType() != Content.BOMB
-                || e instanceof GradRocket r && owner.equals(r.owner()));
-        if (before != flights.size()) setDirty();
-        return before - flights.size();
+                || e instanceof GradRocket r && owner.equals(r.owner())).toList();
+        if (!removed.isEmpty()) {
+            SalvoRefund.cancel(w.getServer(), removed);
+            flights.removeAll(removed);
+            setDirty();
+        }
+        return removed.size();
     }
 
     private void advance(ServerLevel w) {

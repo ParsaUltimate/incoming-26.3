@@ -25,6 +25,9 @@ final class WeaponsProbe {
     private final BlockPos station = new BlockPos(5, 205, 4);
     private final BlockPos lamp = station.east(2);
     private boolean released, flying, drilling, buried;
+    private final java.util.Set<UUID> payloads = new java.util.HashSet<>();
+    private boolean distant, falling;
+    private double pitch;
 
     void register() {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
@@ -40,7 +43,7 @@ final class WeaponsProbe {
 
     private void step(MinecraftServer server) {
         var w = server.overworld();
-        if (++tick > 1400) throw new AssertionError("Weapons timeout, stage " + index);
+        if (++tick > 2100) throw new AssertionError("Weapons timeout, stage " + index);
         if (index == weapons.size()) return;
         if (!FireGrad.loaded(w, from, point, 32) || !w.isPositionEntityTicking(BlockPos.containing(point))) return;
         if (defenseTicks < 110) {
@@ -69,11 +72,30 @@ final class WeaponsProbe {
             case NUKE -> Content.BALLISTIC;
             default -> throw new AssertionError();
         };
-        var projectiles = w.getEntities(type, r -> true);
+        var projectiles = new java.util.ArrayList<Strike>();
+        var bombs = new java.util.ArrayList<Strike>();
+        VirtualFlights.get(w).visit(e -> {
+            if (e instanceof Strike s && !s.isRemoved()) {
+                if (s.getType() == type) projectiles.add(s);
+                if (s.getType() == Content.BOMB) bombs.add(s);
+            }
+        });
+        if (kind == WeaponType.BUNKER && !distant && !projectiles.isEmpty()) {
+            var carrier = projectiles.getFirst();
+            double run = carrier.position().subtract(point).horizontalDistance();
+            if (run < 9700 || run > 9750 || carrier.status().eta() < 800)
+                throw new AssertionError("Short bomber approach " + run);
+            distant = true;
+            System.out.println("INCOMING_WEAPONS_APPROACH distance=" + run + " eta=" + carrier.status().eta());
+        }
         flying |= projectiles.stream().anyMatch(e -> e.airborne() && owner.equals(e.owner()));
-        var bombs = w.getEntities(Content.BOMB, e -> true);
         released |= !bombs.isEmpty();
         for (var bomb : bombs) {
+            payloads.add(bomb.getUUID());
+            if (bomb.status().phase() == ua.zentix.incoming.entity.FlightPhase.TERMINAL) {
+                if (bomb.getXRot() > 45 && pitch > 0 && bomb.getXRot() > pitch) falling = true;
+                pitch = bomb.getXRot();
+            }
             if (bomb.isInvisible()) buried = true;
             else if (bomb.status().phase() == ua.zentix.incoming.entity.FlightPhase.DRILL) {
                 drilling = true;
@@ -83,6 +105,8 @@ final class WeaponsProbe {
         if (!projectiles.isEmpty() || !bombs.isEmpty()) return;
         if (!flying || kind == WeaponType.BUNKER && !released) throw new AssertionError("No flight " + kind);
         if (kind == WeaponType.BUNKER) {
+            if (!distant || !falling || payloads.size() != 1) throw new AssertionError("Missing B-2 sequence");
+            System.out.println("INCOMING_WEAPONS_FALL payloads=" + payloads.size() + " pitch=" + pitch);
             if (!drilling || !buried || !checkedDrill) throw new AssertionError("Missing underground phase");
             System.out.println("INCOMING_WEAPONS_DRILL staged=true persisted=true");
         }
@@ -186,6 +210,11 @@ final class WeaponsProbe {
         }
         if (defenseTicks == 35) {
             if (!fires.isEmpty()) throw new AssertionError("Fire cleanup");
+            // The test platform crosses the randomized Lancet dive. Remove all temporary
+            // cover before testing impacts against the separate glass target.
+            for (var p : BlockPos.betweenClosed(origin.offset(-5, -1, -5), origin.offset(5, 0, 5)))
+                w.removeBlock(p, false);
+            for (int y = 244; y <= 249; y++) w.removeBlock(new BlockPos(22, y, 22), false);
             System.out.println("INCOMING_WEAPONS_SMOTHER relit=true smothered=true cleanup=true");
         }
     }
@@ -256,7 +285,19 @@ final class WeaponsProbe {
             if (!down || !powered || !lit || !w.getBlockState(lamp).is(Blocks.REDSTONE_LAMP) || !w.getBlockState(lamp.above(20)).is(Blocks.GLOWSTONE)) throw new AssertionError("Power transition failed");
             System.out.println("INCOMING_WEAPONS_GRID down=true restored=true pairs=" + GridLights.PAIRS.size() + " vertical=20");
             for (var pos : List.of(radar, station, lamp, lamp.below(), lamp.above(20))) w.removeBlock(pos, false);
+            checkObstruction(w);
         }
+    }
+
+    private void checkObstruction(net.minecraft.server.level.ServerLevel w) {
+        var wall = new BlockPos(8, 214, 4);
+        var cells = BlockPos.betweenClosed(wall.offset(-2, -2, 0), wall.offset(2, 2, 0));
+        for (var p : cells) w.setBlockAndUpdate(p, Blocks.GLASS.defaultBlockState());
+        var drone = Strike.queue(w, from, point, Loadout.DEFAULT.withWeapon(WeaponType.LOITER), owner, 0);
+        for (int i = 0; i < 6 && !drone.isRemoved(); i++) drone.advance(w, false);
+        if (!drone.isRemoved() || !w.getBlockState(wall).isAir()) throw new AssertionError("Lancet missed wall");
+        for (var p : cells) w.removeBlock(p, false);
+        System.out.println("INCOMING_WEAPONS_OBSTRUCTION lancet=true");
     }
 
     private void verifyKeys(MinecraftServer server, net.minecraft.server.level.ServerLevel w) {

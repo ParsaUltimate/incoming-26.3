@@ -25,6 +25,72 @@ final class RangeProbe {
     private int arcStarted;
     private boolean launched, returned, restored, turned;
 
+    /** Restart once in distant cruise and once after separation, before the payload has rejoined terrain. */
+    void registerBomber() {
+        boolean released = Files.exists(Path.of("verify-hold"));
+        Path saved = Path.of("saved-bomber"), payload = Path.of("saved-payload");
+        ServerLifecycleEvents.SERVER_STARTED.register(s -> s.getGameRules().set(WorldRules.NUCLEAR, true, s));
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            var w = server.overworld();
+            var data = VirtualFlights.get(w);
+            if (++ticks > 1300) throw new AssertionError("B-2 timeout " + data.size());
+            if (w.getChunkSource().getChunkNow(-240, 0) != null) throw new AssertionError("Loaded flight corridor");
+            if (!restart && !launched) {
+                data.prepare(w, site);
+                if (!w.isPositionEntityTicking(site)) return;
+                for (var p : BlockPos.betweenClosed(site.offset(-6,-3,-6), site.offset(6,0,6)))
+                    w.setBlockAndUpdate(p, Blocks.GLASS.defaultBlockState());
+                var order = Loadout.DEFAULT.withWeapon(WeaponType.BUNKER).withCount(1).withSpread(0)
+                        .withNuke(new Loadout.Nuke(1, false, true));
+                if (Orders.launch(w, start, aim, order, UUID.randomUUID(), null) == 0)
+                    throw new AssertionError("B-2 launch rejected");
+                launched = true;
+                return;
+            }
+            var flights = new java.util.ArrayList<Strike>();
+            data.visit(e -> {
+                if (e instanceof Strike s && !s.isRemoved() && (s.getType() == Content.BOMBER
+                        || s.getType() == Content.BOMB)) flights.add(s);
+            });
+            if (flights.size() > 1) throw new AssertionError("Duplicate virtual flight");
+            try {
+                if (!flights.isEmpty()) {
+                    var shot = flights.getFirst();
+                    if (shot.yieldKt() != 1 || shot.airBurst()) throw new AssertionError("Payload changed");
+                    if (!restart) {
+                        if (shot.isInvisible() || shot.status().eta() > 720) return;
+                        if (shot.getType() != Content.BOMBER || data.size() != 1) throw new AssertionError("Missing aircraft");
+                        Files.writeString(saved, shot.getUUID().toString());
+                        System.out.println("INCOMING_BOMBER_SAVED eta=" + shot.status().eta());
+                        server.halt(false);
+                    } else if (!released) {
+                        if (shot.getType() == Content.BOMBER) {
+                            if (!shot.getUUID().toString().equals(Files.readString(saved))
+                                    || shot.status().eta() > 720) throw new AssertionError("Cruise reset");
+                            restored = true;
+                        } else if (shot.getXRot() > 6) {
+                            if (!restored || data.size() != 1) throw new AssertionError("Unexpected release");
+                            Files.writeString(payload, shot.getUUID().toString());
+                            System.out.println("INCOMING_BOMBER_DROP restored=true pitch=" + shot.getXRot());
+                            server.halt(false);
+                        }
+                    } else {
+                        if (shot.getType() != Content.BOMB || !shot.getUUID().toString().equals(Files.readString(payload))
+                                || shot.getXRot() <= 6) throw new AssertionError("Fall reset");
+                        returned = true;
+                    }
+                }
+            } catch (java.io.IOException ex) { throw new AssertionError(ex); }
+            if (!released || !returned || !flights.isEmpty() || data.size() != 0) return;
+            var events = NuclearHistory.get(w).events;
+            if (events.isEmpty()) return;
+            if (events.size() != 1 || events.getFirst().at.distSqr(site) > 4)
+                throw new AssertionError("Surface burst missed target or repeated");
+            System.out.println("INCOMING_BOMBER_IMPACT uuid=true surface=true corridor=false remaining=0");
+            server.halt(false);
+        });
+    }
+
     void registerCourse() {
         var phases = new java.util.EnumMap<WeaponType, java.util.Set<ua.zentix.incoming.entity.FlightPhase>>(WeaponType.class);
         var aims = java.util.Map.of(WeaponType.DRONE, new BlockPos(8, 225, 312),
