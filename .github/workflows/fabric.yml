@@ -1,0 +1,50 @@
+name: Fabric 26.3
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: fabric
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: python3 resources.py --check
+      - run: ./gradlew build --stacktrace
+      - run: python3 check_jar.py build/libs/incoming-*.jar
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fabric-test-results
+          path: fabric/build/test-results/test/
+      - name: Install software graphics for the isolated client
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mesa-utils flite libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libvulkan1 xvfb xauth
+      - name: Exercise the title screen and disposable world
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          INCOMING_TEST_EULA: ${{ github.event.pull_request.number == 1 && 'accepted' || '' }}
+        run: |
+          if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --pair; fi
+          ./smoke/run.sh
+          if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --salvo; fi
+          if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --pressure; fi
+          if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --range; fi
+          if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --weapons; fi
+          if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --site; fi
+          if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --course; fi
+          if [[ $INCOMING_TEST_EULA == accepted ]]; then ./smoke/run.sh --bomber; fi

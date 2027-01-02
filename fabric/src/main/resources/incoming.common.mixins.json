@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "ua.zentix.incoming.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": ["HealMixin", "RemedyMixin", "EffectDuration"],
+  "injectors": {"defaultRequire": 1}
+}

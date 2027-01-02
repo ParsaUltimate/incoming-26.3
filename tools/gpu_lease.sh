@@ -341,7 +341,12 @@ gpu_client_hold() {
     # the lock on both sides of the sensor read:
     #   gpu <epoch> <task> <interval s> <utilization %>
     local log=${DELEGATE_LOAD_LOG:-${XDG_STATE_HOME:-$HOME/.local/state}/delegate/load.tsv} s mine="$me $(_proc_start "$me")"
-    held() { flock -n -s "$GPU_CLIENT" true 2>/dev/null; [ $? = 1 ] && [ "$(cat "$GPU_CLIENT.pid" 2>/dev/null)" = "$mine" ]; }
+    # The last client may already have exited and its runtime directory may be going away.
+    # Opening by filename through flock would recreate a removed lock during teardown.
+    held() {
+      flock -n -s 0
+      [ $? = 1 ] && [ "$(cat "$GPU_CLIENT.pid" 2>/dev/null)" = "$mine" ]
+    } < "$GPU_CLIENT"
     while sleep "${INCOMING_GPU_RENEW:-30}"; do held || exit 0; lease_renew "$1" "$2" || true
       s=$(timeout 5 nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -n 1)
       held || exit 0

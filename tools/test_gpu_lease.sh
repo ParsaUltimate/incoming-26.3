@@ -33,6 +33,13 @@ bad() { echo "FAIL: $1"; fail=1; }
 mkdir -p "$tmp/smi"
 printf '#!/bin/bash\necho 97\n' > "$tmp/smi/nvidia-smi"; chmod +x "$tmp/smi/nvidia-smi"
 
+# A detached renewer may wake up while the caller removes the temporary runtime directory.
+INCOMING_GPU_LEASE="$tmp/teardown" INCOMING_GPU_RENEW=0.2 bash -c \
+  'source "$1"; gpu_client_hold teardown /fake client' _ "$ROOT/tools/gpu_lease.sh" || bad "teardown lock setup"
+rm "$tmp/teardown.client" || bad "missing teardown lock"
+sleep 0.6
+[ ! -e "$tmp/teardown.client" ] && ok "renewal leaves a removed lock absent" || bad "renewal recreated a removed lock"
+
 lease_status >/dev/null && bad "empty lease is busy" || ok "GPU free without a lease"
 lease_take FZD /x/wt-FZD && ok "FZD acquired" || bad "FZD did not acquire a free GPU"
 since=$(cut -f3 "$INCOMING_GPU_LEASE")

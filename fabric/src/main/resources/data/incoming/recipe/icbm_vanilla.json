@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " W ",
+    "NMN",
+    "BBB"
+  ],
+  "key": {
+    "W": "incoming:nuclear_warhead",
+    "N": "minecraft:netherite_ingot",
+    "M": "minecraft:clock",
+    "B": "minecraft:blaze_rod"
+  },
+  "result": {
+    "id": "incoming:icbm",
+    "count": 1
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "ua.zentix.incoming.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["ScopeCameraMixin", "FlightCameraMixin", "FlightHandsMixin", "FlightInputMixin", "ScopeMouseMixin", "ScopeAttackMixin", "PipelineAccess", "RenderTypeAccess"],
+  "injectors": {"defaultRequire": 1}
+}

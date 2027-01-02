@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IDI",
+    "PMP",
+    "IXI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "D": "minecraft:dispenser",
+    "P": "minecraft:piston",
+    "M": "minecraft:clock",
+    "X": "minecraft:iron_block"
+  },
+  "result": {
+    "id": "incoming:fixed_launcher",
+    "count": 1
+  }
+}
