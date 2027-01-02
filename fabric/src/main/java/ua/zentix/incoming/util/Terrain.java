@@ -8,11 +8,16 @@ import net.minecraft.world.phys.Vec3;
 public final class Terrain {
     private Terrain() {}
 
+    public static boolean ready(ServerLevel level, net.minecraft.core.BlockPos pos) {
+        return level.isInWorldBounds(pos) && level.getWorldBorder().isWithinBounds(pos)
+                && ready(level, pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
     public static boolean ready(ServerLevel level, int chunkX, int chunkZ) {
         return level.getChunkSource().getChunkNow(chunkX, chunkZ) != null;
     }
 
-    public static int height(ServerLevel level, Heightmap.Types type, int x, int z) {
+    public static int height(net.minecraft.world.level.Level level, Heightmap.Types type, int x, int z) {
         var chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
         return chunk == null ? level.getMinY() : chunk.getHeight(type, x & 15, z & 15) + 1;
     }

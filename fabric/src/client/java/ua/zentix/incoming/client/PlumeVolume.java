@@ -19,7 +19,8 @@ final class PlumeVolume {
     static final int[][] FACES = {{0,2,6,4}, {1,5,7,3}, {0,4,5,1}, {2,3,7,6}, {0,1,3,2}, {4,6,7,5}};
 
     private PlumeVolume() {}
-    static boolean enabled() { return volume != null; }
+    static boolean enabled() { return registered() && !ShaderPacks.active(); }
+    static boolean registered() { return volume != null; }
 
     static void initialize() {
         if (Boolean.getBoolean("incoming.meshClouds")) return;

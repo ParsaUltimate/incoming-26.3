@@ -150,11 +150,8 @@ public final class GradRocket extends Entity {
         var hit = world.clip(new ClipContext(position(), next, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this));
         if (hit.getType() == HitResult.Type.BLOCK) {
             Vec3 at = hit.getLocation();
-            // Temporary vanilla impact in loaded terrain. No synchronous ticket acquisition.
             if (FireGrad.loaded(world, at, at, 12) && world.getWorldBorder().isWithinBounds(BlockPos.containing(at))) {
-                Impact.send(world, at, 2);
-                Device.blackout(world, at, 12);
-                world.explode(this, at.x, at.y, at.z, 2.0f, Strike.fires(world), Strike.damageMode(world));
+                ConventionalBlasts.impact(world, this, ua.zentix.incoming.strike.WeaponType.ROCKET, at, step, 2);
             }
             discard();
         } else if (elapsed >= path.ticks()) {

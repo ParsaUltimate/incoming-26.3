@@ -42,7 +42,7 @@ final class NuclearHistory extends SavedData {
 
     static NuclearHistory get(ServerLevel w) { return w.getDataStorage().computeIfAbsent(TYPE); }
 
-    void record(ServerLevel w, BlockPos at, int yield, boolean air) {
+    Event record(ServerLevel w, BlockPos at, int yield, boolean air) {
         Wind wind = Wind.at(w.getGameTime());
         var state = w.getBlockState(at.below());
         var soil = !state.getFluidState().isEmpty() ? CraterModel.Soil.WET :
@@ -52,6 +52,7 @@ final class NuclearHistory extends SavedData {
         if (w.getGameRules().get(WorldRules.DESTRUCTION)) e.plan();
         events.add(e);
         setDirty();
+        return e;
     }
 
     void clear() {
@@ -76,6 +77,18 @@ final class NuclearHistory extends SavedData {
             }
         }
         if (events.isEmpty()) { exposure.clear(); return; }
+        long frontDeadline = System.nanoTime() + 1_000_000;
+        int left = 32;
+        for (var event : events) {
+            if (event.front == null) continue;
+            while (left > 0 && event.front.advance(w, now)) {
+                setDirty();
+                left--;
+                if (System.nanoTime() >= frontDeadline) break;
+            }
+            if (event.front.empty()) event.front = null;
+            if (left == 0 || System.nanoTime() >= frontDeadline) break;
+        }
         exposure.tick(w, this);
         long until = System.nanoTime() + 2_000_000;
         int work = 0, scans = 0, idle = 0;
@@ -115,6 +128,7 @@ final class NuclearHistory extends SavedData {
         final Wind wind;
         final long born;
         long anchor;
+        NuclearFront front;
         boolean blackRain = true;
         double seconds, previous, lastMobPass;
         final FalloutModel field;
@@ -159,6 +173,7 @@ final class NuclearHistory extends SavedData {
 
         CompoundTag save() {
             var tag = new CompoundTag();
+            if (front != null && !front.empty()) front.save(tag);
             tag.putLong("center", at.asLong());
             tag.putLong("born", born);
             tag.putLong("anchor", anchor);
@@ -186,6 +201,7 @@ final class NuclearHistory extends SavedData {
                     tag.getBooleanOr("air",false), CraterModel.Soil.valueOf(tag.getStringOr("soil","DRY")),
                     new Wind(tag.getDoubleOr("direction",0), tag.getDoubleOr("wind",0)),
                     tag.getLongOr("born",0), tag.getLongOr("anchor",0));
+            front = NuclearFront.load(tag);
             previous = seconds = tag.getDoubleOr("seconds",0);
             blackRain = tag.getBooleanOr("black_rain", true);
             lastMobPass = tag.getDoubleOr("mob_pass", seconds);

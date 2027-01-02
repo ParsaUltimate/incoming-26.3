@@ -55,7 +55,7 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
             stage++;
         } else if (stage == 2) {
             flew |= rockets.stream().anyMatch(r -> !r.isInvisible() && r.distanceToSqr(shooter) > 100);
-            if (rockets.isEmpty()) {
+            if (rockets.isEmpty() && ConventionalBlasts.get(world).size() == 0) {
                 boolean damaged = false;
                 for (var pos : BlockPos.betweenClosed(target.offset(-4, -3, -3), target.offset(4, 0, 4))) {
                     damaged |= world.getBlockState(pos).isAir();
@@ -140,6 +140,10 @@ public final class ServerSmoke implements DedicatedServerModInitializer {
         }
         if (Files.exists(Path.of("incoming-smoke-only")) && Files.exists(Path.of("weapons-only"))) {
             new WeaponsProbe().register();
+            return;
+        }
+        if (Files.exists(Path.of("incoming-smoke-only")) && Files.exists(Path.of("pressure-only"))) {
+            new RangeProbe().registerPressure();
             return;
         }
         if (Files.exists(Path.of("incoming-smoke-only")) && Files.exists(Path.of("salvo-only"))) {

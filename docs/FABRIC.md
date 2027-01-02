@@ -9,7 +9,7 @@ Use a JDK 25 installation. From the repository root, enter `fabric/`. Run the fo
 ```sh
 python3 resources.py --check
 ./gradlew clean build
-python3 check_jar.py build/libs/incoming-3.13.0-fabric.11-dev.jar
+python3 check_jar.py build/libs/incoming-3.13.0-fabric.12-dev.jar
 ./gradlew runClient
 ./gradlew runServer
 ```
@@ -53,9 +53,17 @@ The B-2 starts in virtual flight 9,745 blocks from a direct target, or that far 
 
 Conventional B-2 bombs use the final fall direction and speed. A loaded block path integrates the shared material law over collision shapes, including fluids and voids. The server advances 0.05 seconds at a time, clears completed bore steps and tests bodies along each segment. Reloading replans from the saved direction, speed and accumulated solid length. The bomb retains its blast progress while the cavity, rubble and surface bowl advance one horizontal slice per tick. The depth estimate uses the lower median of eight neighboring columns. Storage blocks and impenetrable materials are protected. The immediate entity impulse uses a scaled vanilla explosion. Nuclear payloads detonate at ground contact.
 
+## Staged conventional impacts
+
+Grad, Shahed, Lancet and cruise rounds send one impact cue. The level queue evaluates 1,352 directions in batches of 128, including contact penetration, pressure and impulse, material response, shielding, gas in rooms of up to 4,000 cells and a supported-ground bowl. It checks a 5 ms deadline between slices, up to 64 per level tick. A single gas flood or body pass can exceed this budget. The body pass evaluates nearby windows, wall reflection, throw distance and injury before changing terrain.
+
+A save during selection restarts the calculation. Once selected, the remaining positions and their original block types survive restart. Up to 16 are processed per slice, nearest first. Replacing a block with another type protects it. Replacing it with the same type is indistinguishable. Only available terrain participates in selection. A bounded flight lease can resume a selected location after unload. Sleeping jobs expire after 6,000 unsuccessful ticks in one session. Turning off block damage preserves body injury and cancels outstanding terrain changes. Operator clear cancels pending work.
+
+Outstanding differences include fragments, debris, structural failure, full excavation, outward interleaving of entity hits with block removal and the separate B-2 impulse. The material solver uses the packaged table. Reloading tags refreshes block responses.
+
 ## Terrain, exposure and rendering
 
-A burst records soil, location, wind and clock state. A pressure shell tests nearby entities for cover. A separate queue processes crater and surface damage in available chunks, including after restart. It uses the shared crater, pressure and thermal models. Work is checked between batches at 192 units, 64 scans or 2 ms per level tick. The deadline is soft. A single column can exceed the budget. Events expire after seven model days. Unavailable columns can expire unfinished. Disabling block damage discards queued terrain work. Disabling nuclear effects clears event history on tick.
+A burst records soil, location, wind and clock state. The original Detonation and FrontProfile models schedule pressure arrivals for living subjects loaded at burst time. Their UUIDs, due ticks, nearby glass and backing walls persist independently of the visible cloud. A maximum of 32 arrivals per tick share a soft 1 ms deadline. Subjects moving away are rescheduled. A subject absent for more than 40 ticks around its due time can miss the wave. The server tests openings, air paths to the sky, reflection, impacts and lung injury. New arrivals in the area, mob panic and exact synchronization with the ruin front remain open. A separate queue processes crater and surface damage in available chunks, including after restart. It uses the shared crater, pressure and thermal models. Work is checked between batches at 192 units, 64 scans or 2 ms per level tick. The deadline is soft. A single column can exceed the budget. Events expire after seven model days. Unavailable columns can expire unfinished. Disabling block damage discards queued terrain work. Disabling nuclear effects clears event history on tick.
 
 The material pass reads the original block tags and pressure thresholds. It checks up to 64 vertical positions beneath the exposed top outside the crater. Surviving cover, liquids, block entities and natural ground stop the scan. This approximates shielding. It lacks lateral pressure transport, the complete underground solver, full tree fall geometry and reconstruction of rubble. The HUD uses five visibility samples, atmospheric transmission and the original exposure decay. A sealed roof blocks direct glare. Post-processing, retinal effects and the full distant sightline calculation are pending.
 
@@ -69,7 +77,7 @@ Prompt exposure uses the original material densities and partial block volumes. 
 
 Fabric persists personal dose and contamination across logout. Death starts a fresh attachment. The counter reports rate and accumulated dose. The operator clear command removes virtual and active shots and pending environmental work. It cannot restore blocks or erase individual dose.
 
-The 26.3 RenderPearl pipeline ray marches the ring, dome, column and skirt of the shared MushroomModel in GLSL. Missing shapes before ignition and after dissipation produce no geometry. The JVM flag `-Dincoming.meshClouds=true` selects the surface mesh on startup. Post-processing, smoke outside fuel fires and shader-pack integration remain open. The impact channel schedules delayed recordings near conventional hits. Vanilla explosions still have immediate sound. Client limits include 48 emitting projectiles and 16 engine loops.
+The 26.3 RenderPearl pipeline ray marches the ring, dome, column and skirt of the shared MushroomModel in GLSL. Missing shapes before ignition and after dissipation produce no geometry. The JVM flag `-Dincoming.meshClouds=true` selects the surface mesh on startup. With an active Iris pack, the optional Iris API selects the mesh and particle fallback automatically. This avoids Iris dropping unmapped draws. Full volumetric rendering inside shader packs, post-processing and smoke outside fuel fires remain open. The impact channel schedules delayed recordings near conventional hits. Vanilla explosions still have immediate sound. Client limits include 48 emitting projectiles and 16 engine loops.
 
 ## Feature checklist
 
@@ -78,9 +86,9 @@ The 26.3 RenderPearl pipeline ray marches the ring, dome, column and skirt of th
 | Registration and data | 14 items, four placeable blocks, 19 unlit variants, three block entity types, creative tab, three components, 56 sounds, two status effects, seven particle types, 12 recipes and unlocks | Remaining entities, data maps, particle providers and data migration |
 | Designator | Settings, zoom, selection, lock cue, survey, map pan and routes | Full reference screen, distant tile streaming, aircraft and player lists |
 | Shahed, Lancet, cruise missile | Scoped and map orders, ammunition, conventional routes, gimballed drone targeting, Lancet orbit, terrain following in loaded chunks, missile popup, staged rail departure, virtual flight, distant telemetry and camera cycling | Unloaded terrain survey, drift and long-range approach tuning, distant terrain tiles, cross-dimensional tracking |
-| Grad | 40-round packs, physical tubes, timed salvo, partial pack refunds on abort, wind, virtual flight, save and restore, OBJ flight and launch cue | Full staged impacts and propagation |
+| Grad | 40-round packs, physical tubes, timed salvo, partial pack refunds on abort, wind, virtual flight, save and restore, OBJ flight, launch cue and staged pressure damage | Fragmentation and structural propagation |
 | B-2 and bunker bomb | Distant carrier, waypoint approach, simulated release window, banking departure, wind, angled bore, void sensor, staged cavity, crushing and surface breakout | Recall, retargeting, variable flight scale, fracture, chimney collapse, ground shock and debris |
-| ICBM and carrier warheads | Review, optional second key, timed arc, pressure wave, crater, trinitite, rain, contamination, burns, retinal damage, illness, material shielding, Geiger and deferred column work | Full blast field, thermal transport, distant terrain shadows and late delivery comparison |
+| ICBM and carrier warheads | Review, optional second key, timed arc, saved pressure arrivals and shelter checks, crater, trinitite, rain, contamination, burns, retinal damage, illness, material shielding, Geiger and deferred column work | Full blast field, thermal transport, distant terrain shadows and late delivery comparison |
 | SAM, sirens and launchers | Radar and loaded LOS, online teams, interceptor assignment, reload, hoppers, warnings, links, redstone, mobile and fixed rack animation, ordered sites and launch sector checks | Remote tracks, radar display, offline teams, multi-battery scheduling, reload animation and offline launch policy, launcher loss during a salvo and moving structures |
 | Terrain and power | Grid nodes, district cascades, damage-based restoration, 19 lamp pairs, tagged pressure damage, fuel pools and ignition | Redstone edge cases, player-built power, original structural solver and persistent pulse traversal |
 | Visuals and sound | Camera, OBJ parts, warning and engine loops, Doppler, trails, delayed impacts, flash, volume cloud and fuel smoke | Shader reload matrix, other GPU passes, cinematic camera, reference audio mix and replay |
@@ -91,27 +99,28 @@ World compatibility is unverified. The 1.21.1 alias and old namespace migration 
 
 ## Optional integrations
 
-The [Modrinth version API](https://docs.modrinth.com/api/operations/getprojectversions/) was queried for Fabric and 26.3. These are discovery results only. No integration is enabled, required or tested. A missing matching listing is not proof that no implementation exists elsewhere.
+The [Modrinth version API](https://docs.modrinth.com/api/operations/getprojectversions/) was queried for Fabric and 26.3. All integrations are optional. The table distinguishes listing results from the local scene and server checks. A missing matching listing is not proof that no implementation exists elsewhere.
 
-| Project | Matching listing observed | Integration still needed |
+| Project | Matching listing observed | Test scope and remaining work |
 | --- | --- | --- |
 | Create / Create Fabric | None under either slug | Recipe conditions, automation |
 | Sable / Create Aeronautics | None under queried slugs | Sub-level transforms, targeting and damage |
 | Distant Horizons | 3.5.0-26.3 | Validate API, depth and tile cleanup |
 | LOD Server Support | v0.26.0-beta.1+fabric+mc26.3 | Terrain, synchronization and backpressure |
 | Voxy / Roxy | Voxy 0.2.21-beta, no Roxy match | Test native Fabric Voxy separately from the NeoForge bridge |
-| Sodium / Iris | mc26.3-0.9.4-fabric and 1.12.3+26.3-fabric | Verify vanilla frames first, then depth, render passes, pack reloads and costs |
-| Flashback / Lithium | 0.50.0 and mc26.3-0.26.6-fabric | Replay seeking, entity ticking and chunk regression tests |
+| Sodium / Iris | mc26.3-0.9.4-fabric and 1.12.3+26.3-fabric | Local 26.3 checks used Sodium 0.9.3 and Iris 1.12.3 on NVIDIA OpenGL. Without a pack, the volume was visible. A minimal active pack dropped unmapped draws in build 11. Build 12 displayed the mesh before and after reload. Test complex packs, depth and other GPUs |
+| Flashback / Lithium | 0.50.0 and mc26.3-0.26.6-fabric | Lithium 0.26.6 completed the weapons probe on build 11. Flashback replay seeking and broader entity and chunk tests remain open |
 
 ## Verification scope
 
-The development build runs 583 selected JUnit cases, including original model tests and Fabric packet and limit checks. The reference harness remains in `mod/`. Run the following from `fabric/` on Linux with Xvfb and software graphics installed. Set the EULA variable only for disposable worlds after accepting the Minecraft EULA.
+The development build runs 587 selected JUnit cases, including original model tests and Fabric packet and limit checks. The reference harness remains in `mod/`. Run the following from `fabric/` on Linux with Xvfb and software graphics installed. Set the EULA variable only for disposable worlds after accepting the Minecraft EULA.
 
 ```sh
 export INCOMING_TEST_EULA=accepted
 ./smoke/run.sh --pair
 ./smoke/run.sh
 ./smoke/run.sh --salvo
+./smoke/run.sh --pressure
 ./smoke/run.sh --range
 ./smoke/run.sh --site
 ./smoke/run.sh --course
@@ -122,6 +131,7 @@ export INCOMING_TEST_EULA=accepted
 * The pair test connects two non-operator clients to a loopback server. It checks one payment, ownership and visibility on both clients. Offline-mode test connections do not test production authentication.
 * The single-client test covers startup, editor, settings clamp, permission denial, scoped Grad, payment, seven distinct tubes, impact, cancellation with a single three-round refund, linked redstone launch, cloud geometry submission, map and camera. Audio is muted. Geometry submission alone cannot verify pixels.
 * The site test restarts before launch and again with four rockets on the trailer. It checks the saved mark, the original four UUIDs, ignition, cleanup and absence of a loaded corridor. The course test follows Shahed and cruise missiles from physical rails through ignition, boost, climb, cruise, terminal guidance and damage to two glass targets. One regression involved a target ticket expiring as the B-2 bomb reached the ground. Detached approaches now renew the target reservation even if terrain still appears ready.
+* The pressure test stops after the first 16 glass removals, substitutes stone in a pending position, then verifies a shielded pane wall, chest, bedrock, the replacement, entity-only damage and operator clear. A separate delayed nuclear front is saved with two cows. The enclosed cow must survive, the exposed cow must die and no front may remain.
 * The salvo test reloads 30 shots and device inventories. The range test restarts a two-waypoint 1,024-block flight, checks UUID, impact and cleanup, and restores a separate event with unfinished terrain work. A follow-up salvo checks that all eight Grad rounds reappear near their individual approaches at a nominal 1,984 blocks. A separate 800-tick ICBM arc must reach a distant glass target, damage it and create a burst event. The dose comparison advances model time and uses a simulated player in open air, under a narrow roof and inside a stone enclosure.
 * The bomber test saves during virtual cruise and again during the fall. It verifies both identities and the remaining travel time, requires one surface burst and checks that a distant column on the route stays unloaded.
 * The weapon test checks a Lancet hitting an intervening wall separately from the unobstructed approach. It covers air defense, hoppers, outages, conventional orders, bomb release, angled penetration, a void behind a slab, bedrock, saved drilling and cavity state, the block damage switch, nuclear rules and terrain, commands, camera ownership and targeting rays, Lancet dive and key validation. It also checks lamp property round trips, grid commands, fuel spill serialization, relighting, suppression, cleanup, block tags and four layers of glass above a shield. A simulated player tests the effect of an iron wall, gaze direction, retinal damage, burns, milk, reduced health and blocked healing. A cow and a zombie exercise mob susceptibility.

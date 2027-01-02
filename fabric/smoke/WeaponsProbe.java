@@ -26,7 +26,7 @@ final class WeaponsProbe {
     private final BlockPos lamp = station.east(2);
     private boolean released, flying, drilling, buried;
     private final java.util.Set<UUID> payloads = new java.util.HashSet<>();
-    private boolean distant, falling;
+    private boolean distant, falling, obstructionChecked;
     private double pitch;
 
     void register() {
@@ -49,6 +49,14 @@ final class WeaponsProbe {
         if (defenseTicks < 110) {
             devices(server, w);
             return;
+        }
+        if (ConventionalBlasts.get(w).size() > 0) return;
+        if (!obstructionChecked) {
+            var wall = new BlockPos(8, 214, 4);
+            if (!w.getBlockState(wall).isAir()) throw new AssertionError("Wall not damaged");
+            for (var p : BlockPos.betweenClosed(wall.offset(-2,-2,0), wall.offset(2,2,0))) w.removeBlock(p, false);
+            obstructionChecked = true;
+            System.out.println("INCOMING_WEAPONS_OBSTRUCTION lancet=true");
         }
         var kind = weapons.get(index);
         var glass = BlockPos.betweenClosed(new BlockPos(3, 191, 19), new BlockPos(13, 200, 29));
@@ -295,9 +303,7 @@ final class WeaponsProbe {
         for (var p : cells) w.setBlockAndUpdate(p, Blocks.GLASS.defaultBlockState());
         var drone = Strike.queue(w, from, point, Loadout.DEFAULT.withWeapon(WeaponType.LOITER), owner, 0);
         for (int i = 0; i < 6 && !drone.isRemoved(); i++) drone.advance(w, false);
-        if (!drone.isRemoved() || !w.getBlockState(wall).isAir()) throw new AssertionError("Lancet missed wall");
-        for (var p : cells) w.removeBlock(p, false);
-        System.out.println("INCOMING_WEAPONS_OBSTRUCTION lancet=true");
+        if (!drone.isRemoved() || ConventionalBlasts.get(w).size() != 1) throw new AssertionError("Lancet missed wall");
     }
 
     private void verifyKeys(MinecraftServer server, net.minecraft.server.level.ServerLevel w) {

@@ -24,6 +24,122 @@ final class RangeProbe {
     private boolean sawDrift, arcParked;
     private int arcStarted;
     private boolean launched, returned, restored, turned;
+    private static void pressureShelter(net.minecraft.server.level.ServerLevel level, boolean restart, BlockPos center) {
+        var c = center.offset(0, 15, 0);
+        var outside = c.offset(5, 0, 0);
+        var inside = c.offset(-5, 0, 0);
+        var history = NuclearHistory.get(level);
+        if (!restart) {
+            for (var p : BlockPos.betweenClosed(inside.offset(-2,-1,-2), inside.offset(2,3,2)))
+                if (Math.abs(p.getX()-inside.getX()) == 2 || Math.abs(p.getZ()-inside.getZ()) == 2
+                        || p.getY() == inside.getY()-1 || p.getY() == inside.getY()+3)
+                    level.setBlockAndUpdate(p, Blocks.OBSIDIAN.defaultBlockState());
+            var unprotected = cow(level, outside);
+            var protectedBody = cow(level, inside);
+            var rules = level.getGameRules();
+            rules.set(WorldRules.NUCLEAR, true, level.getServer());
+            rules.set(WorldRules.DESTRUCTION, false, level.getServer());
+            var event = history.record(level, c, 1, false);
+            rules.set(WorldRules.DESTRUCTION, true, level.getServer());
+            var model = new ua.zentix.incoming.nuclear.Detonation(17, Vec3.atCenterOf(c), c.getY(), 1, true,
+                    level.getGameTime() + 30, 0, 1, 20000, 13, 1, false, 0.35f);
+            event.front = new NuclearFront(model, null);
+            event.front.track(level, unprotected);
+            event.front.track(level, protectedBody);
+            if (BlastBody.wound(level, event.front, protectedBody, null) != null)
+                throw new AssertionError("Nuclear wave entered a sealed room");
+            if (BlastBody.wound(level, event.front, unprotected, null) == null)
+                throw new AssertionError("Missing open-air arrival");
+            return;
+        }
+        var box = new net.minecraft.world.phys.AABB(c).inflate(8);
+        var living = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, box, e -> e.isAlive()
+                && e.getType() == net.minecraft.world.entity.EntityTypes.COW);
+        if (living.size() != 1 || !living.getFirst().blockPosition().equals(inside)
+                || living.getFirst().getHealth() != living.getFirst().getMaxHealth()
+                || history.events.getFirst().front != null) throw new AssertionError("Nuclear front reload " + living);
+        System.out.println("INCOMING_PRESSURE_SHELTER sealed=1 exposed=0 pending=0");
+    }
+
+    /** Restart after exactly one mutation slice. Glass behind the shield and a replacement must survive. */
+    void registerPressure() {
+        var c = BlockPos.containing(start);
+        var replacement = c.offset(5, 3, 0);
+        ServerLifecycleEvents.SERVER_STARTED.register(s -> {
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++)
+                s.overworld().setChunkForced(x, z, true);
+            if (restart && (NuclearHistory.get(s.overworld()).events.size() != 1
+                    || NuclearHistory.get(s.overworld()).events.getFirst().front == null))
+                throw new AssertionError("Missing front on load");
+            if (restart && ConventionalBlasts.get(s.overworld()).size() != 1)
+                throw new AssertionError("Missing or repeated work on load");
+        });
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (++ticks > 500) throw new AssertionError("Pressure timeout");
+            var w = server.overworld();
+            var data = ConventionalBlasts.get(w);
+            if (!FireGrad.loaded(w, start, start, 14) || !w.isPositionEntityTicking(c)) return;
+            if (restart && (ticks < 40 || data.size() != 0)) return;
+            if (!restart) {
+                for (int y = -4; y <= 4; y++) for (int z = -4; z <= 4; z++) {
+                    w.setBlockAndUpdate(c.offset(5,y,z), Blocks.GLASS.defaultBlockState());
+                    w.setBlockAndUpdate(c.offset(-5,y,z), Blocks.GLASS.defaultBlockState());
+                    w.setBlockAndUpdate(c.offset(-3,y,z), Blocks.OBSIDIAN.defaultBlockState());
+                }
+                w.setBlockAndUpdate(c.offset(0,0,3), Blocks.BEDROCK.defaultBlockState());
+                w.setBlockAndUpdate(c.offset(0,0,-3), Blocks.CHEST.defaultBlockState());
+                var exposed = cow(w, c.offset(2,0,0));
+                var shielded = cow(w, c.offset(-4,0,0));
+                ConventionalBlasts.impact(w, null, WeaponType.MISSILE, start, Vec3.ZERO, 5);
+                for (int i = 0; i < (PressureWave.rays() + 127) / 128 + 1; i++)
+                    if (!data.advance(w)) throw new AssertionError("Stalled conventional blast");
+                if (exposed.isAlive() || shielded.getHealth() != shielded.getMaxHealth()
+                        || shielded.getDeltaMovement().lengthSqr() > 0) throw new AssertionError("Body shielding");
+                if (!w.getBlockState(replacement).is(Blocks.GLASS)) throw new AssertionError("Slice exceeded");
+                w.setBlockAndUpdate(replacement, Blocks.STONE.defaultBlockState());
+            }
+            int removed = 0;
+            for (int y = -4; y <= 4; y++) for (int z = -4; z <= 4; z++) {
+                if (w.getBlockState(c.offset(5,y,z)).isAir()) removed++;
+                if (!w.getBlockState(c.offset(-5,y,z)).is(Blocks.GLASS)
+                        || !w.getBlockState(c.offset(-3,y,z)).is(Blocks.OBSIDIAN)) throw new AssertionError("Shield leak");
+            }
+            if (!w.getBlockState(replacement).is(Blocks.STONE)
+                    || !w.getBlockState(c.offset(0,0,3)).is(Blocks.BEDROCK)
+                    || w.getBlockEntity(c.offset(0,0,-3)) == null) throw new AssertionError("Protected block changed");
+            pressureShelter(w, restart, c);
+            if (!restart) {
+                if (removed != 16 || data.size() != 1) throw new AssertionError("First batch " + removed);
+                System.out.println("INCOMING_PRESSURE_SAVED removed=" + removed + " shield=81 bodies=2");
+            } else {
+                if (removed <= 16) throw new AssertionError("Did not resume");
+                w.setBlockAndUpdate(c.offset(2,0,2), Blocks.GLASS.defaultBlockState());
+                server.getGameRules().set(WorldRules.DESTRUCTION, false, server);
+                var exposed = cow(w, c.offset(2,0,0));
+                ConventionalBlasts.impact(w, null, WeaponType.MISSILE, start, Vec3.ZERO, 5);
+                for (int i = 0; i < 32 && data.size() > 0; i++) data.advance(w);
+                if (data.size() != 0 || exposed.isAlive() || !w.getBlockState(c.offset(2,0,2)).is(Blocks.GLASS))
+                    throw new AssertionError("Entity-only rule");
+                server.getGameRules().set(WorldRules.DESTRUCTION, true, server);
+                ConventionalBlasts.impact(w, null, WeaponType.MISSILE, start, Vec3.ZERO, 5);
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "incoming clear");
+                if (data.size() != 0) throw new AssertionError("Clear left work");
+                System.out.println("INCOMING_PRESSURE_RESTORED removed=" + removed + " shield=81 replacement=true rules=true clear=true");
+            }
+            server.halt(false);
+        });
+    }
+
+    private static net.minecraft.world.entity.LivingEntity cow(net.minecraft.server.level.ServerLevel w, BlockPos p) {
+        var cow = net.minecraft.world.entity.EntityTypes.COW.create(w, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        if (cow == null) throw new AssertionError("No body");
+        cow.setPos(Vec3.atBottomCenterOf(p));
+        cow.setNoGravity(true);
+        cow.setNoAi(true);
+        if (!w.addFreshEntity(cow)) throw new AssertionError("Spawn failed");
+        return cow;
+    }
+
 
     /** Restart once in distant cruise and once after separation, before the payload has rejoined terrain. */
     void registerBomber() {
@@ -142,7 +258,7 @@ final class RangeProbe {
             for (var pair : aims.entrySet()) {
                 if (w.getBlockState(pair.getValue()).isAir()) hits.add(pair.getKey());
             }
-            if (hits.size() != 2 || data.size() != 0) return;
+            if (hits.size() != 2 || data.size() != 0 || ConventionalBlasts.get(w).size() != 0) return;
             for (var list : phases.values()) {
                 for (var name : java.util.List.of("READY", "IGNITION", "BOOST", "CLIMB", "CRUISE", "TERMINAL"))
                     if (!list.contains(ua.zentix.incoming.entity.FlightPhase.valueOf(name)))
@@ -296,7 +412,7 @@ final class RangeProbe {
             } catch (java.io.IOException ex) { throw new AssertionError(ex); }
             returned = true;
         }
-        if (returned && restored && ledger.size() == 0 && w.getEntities(Content.MISSILE, r -> true).isEmpty()) {
+        if (returned && restored && ConventionalBlasts.get(w).size() == 0 && ledger.size() == 0 && w.getEntities(Content.MISSILE, r -> true).isEmpty()) {
             if (!w.getBlockState(site).isAir()) throw new AssertionError("Target survived");
             if (!turned) throw new AssertionError("Route did not survive restart");
             ExposureProbe.verify(w);

@@ -69,3 +69,11 @@ A nuclear flash can cause Burns. Equipment, water and fire resistance affect the
 Three world rules default to true. `incoming:nuke_radiation` controls player exposure. `incoming:nuke_mob_radiation` controls delayed illness in susceptible mobs. Turning this off can still cause immediate damage to mobs. `incoming:nuke_black_rain` affects new detonations. These rules do not erase existing doses.
 
 Fuel fires produce wind-blown volume smoke. Smoke already in the air can linger after the fire goes out. The JVM option `-Dincoming.meshClouds=true` also replaces fuel smoke with particles.
+
+## Blast cover and shader packs
+
+Grad rockets, Shahed, Lancet and cruise missiles can damage blocks over several ticks. The work continues after a normal save and restart. A solid barrier can protect glass and entities behind it. Pressure in an enclosed room can also damage its walls. Turning off `incoming:block_damage` protects terrain. Entities can still take damage.
+
+A nuclear pressure wave may arrive after the flash. A sealed room can keep it out. A window, wooden door or opening can admit pressure. Nearby glass can injure the player. Cover against pressure does not guarantee protection from heat or radiation.
+
+When an Iris shader pack is active, the cloud uses a surface mesh and fuel smoke uses particles. Disable the pack to see the volume shaders.

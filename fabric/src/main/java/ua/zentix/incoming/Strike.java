@@ -205,10 +205,6 @@ public final class Strike extends Entity {
         return world.getGameRules().get(WorldRules.DESTRUCTION) && world.getGameRules().get(WorldRules.FIRES);
     }
 
-    static Level.ExplosionInteraction damageMode(ServerLevel w) {
-        return w.getGameRules().get(WorldRules.DESTRUCTION) ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE;
-    }
-
     private void sound(ServerLevel w, SoundEvent event) {
         w.playSound(null, blockPosition(), event, SoundSource.HOSTILE, 2, 1);
     }
@@ -486,11 +482,9 @@ public final class Strike extends Entity {
             }
         } else {
             float power = getType() == Content.LOITER ? 2 : getType() == Content.DRONE ? 3 : getType() == Content.MISSILE ? 5 : 6;
-            Impact.send(w, at, power);
-            Device.blackout(w, at, 18);
-            boolean fuel = getType() == Content.DRONE || getType() == Content.MISSILE;
-            w.explode(this, at.x, at.y, at.z, power, !fuel && fires(w), damageMode(w));
-            if (fuel) FuelFires.impact(w, at, getType() == Content.DRONE ? WeaponType.DRONE : WeaponType.MISSILE);
+            var weapon = getType() == Content.DRONE ? WeaponType.DRONE : getType() == Content.LOITER
+                    ? WeaponType.LOITER : WeaponType.MISSILE;
+            ConventionalBlasts.impact(w, this, weapon, at, velocity, power);
         }
         discard();
     }

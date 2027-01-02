@@ -77,11 +77,11 @@ if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
         grep -F INCOMING_WEAPONS_COMPLETE first.log
         exit 0
     fi
-    if [[ ${1:-} == --site || ${1:-} == --salvo || ${1:-} == --range ]]; then
-        if [[ $1 == --site ]]; then touch run/site-only; elif [[ $1 == --range ]]; then touch run/range-only; else touch run/salvo-only; fi
+    if [[ ${1:-} == --site || ${1:-} == --salvo || ${1:-} == --pressure || ${1:-} == --range ]]; then
+        if [[ $1 == --site ]]; then touch run/site-only; elif [[ $1 == --range ]]; then touch run/range-only; elif [[ $1 == --pressure ]]; then touch run/pressure-only; else touch run/salvo-only; fi
         echo 'pause-when-empty-seconds=-1' >>run/server.properties
         timeout 7m ./gradlew runServer --console=plain | tee first.log
-        grep -E "INCOMING_SALVO_SAVED|INCOMING_RANGE_PARKED|INCOMING_SITE_QUEUED" first.log
+        grep -E "INCOMING_PRESSURE_SAVED|INCOMING_SALVO_SAVED|INCOMING_RANGE_PARKED|INCOMING_SITE_QUEUED" first.log
         touch run/verify-reload
         timeout 7m ./gradlew runServer --console=plain | tee second.log
         if [[ $1 == --site ]]; then
@@ -95,6 +95,11 @@ if [[ ${INCOMING_TEST_EULA:-} == accepted ]]; then
             grep -F INCOMING_RANGE_IMPACT second.log
             grep -F INCOMING_RANGE_GRAD second.log
             grep -F INCOMING_RANGE_ARC second.log
+            exit 0
+        fi
+        if [[ $1 == --pressure ]]; then
+            grep -F INCOMING_PRESSURE_SHELTER second.log
+            grep -F INCOMING_PRESSURE_RESTORED second.log
             exit 0
         fi
         grep -F INCOMING_SALVO_RESTORED second.log

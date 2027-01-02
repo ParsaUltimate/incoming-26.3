@@ -19,6 +19,7 @@ public final class Incoming implements ModInitializer {
         GridLights.initialize();
         GridNetwork.initialize();
         BunkerPath.initialize();
+        ConventionalBlasts.initialize();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(
                 server -> ua.zentix.incoming.nuclear.world.BlockResponse.clearCache());
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.END_DATA_PACK_RELOAD.register(

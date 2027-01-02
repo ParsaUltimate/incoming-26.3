@@ -126,6 +126,7 @@ final class IncomingCommands {
             if (all) {
                 parked += OrderedLaunches.get(world).clear(world);
                 NuclearHistory.get(world).clear();
+                ConventionalBlasts.get(world).clear();
                 FuelFires.get(world).clear(world);
             }
             parked += VirtualFlights.get(world).clear(world, all ? null : player.getUUID());

@@ -24,10 +24,19 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.warhead.MaterialPath;
 import ua.zentix.incoming.warhead.Penetration;
+import ua.zentix.incoming.warhead.BreachModel;
 
 /** Adapt the reference material map to the current Fabric block registry and block tags. */
 final class BunkerPath {
-    private record Medium(Penetration.Kind kind, double value, double thickness) {}
+    record Medium(Penetration.Kind kind, double value, double thickness, BreachModel.Material group) {
+        Medium(Penetration.Kind kind, double value, double thickness) { this(kind, value, thickness, null); }
+
+        BreachModel.Material breaching() {
+            if (kind == Penetration.Kind.FLUID || kind == Penetration.Kind.STOP) return null;
+            if (group != null) return group;
+            return kind == Penetration.Kind.SOIL ? BreachModel.Material.EARTH : BreachModel.Material.ROCK;
+        }
+    }
     private static final Medium DEFAULT = new Medium(Penetration.Kind.ROCK, 1, 1);
     private static final Map<Identifier, Medium> BLOCKS = new HashMap<>();
     private static final Map<TagKey<Block>, Medium> TAGS = new LinkedHashMap<>();
@@ -46,7 +55,8 @@ final class BunkerPath {
                 var data = entry.getValue().getAsJsonObject();
                 var medium = new Medium(Penetration.Kind.valueOf(data.get("kind").getAsString().toUpperCase(Locale.ROOT)),
                         data.has("s") ? data.get("s").getAsDouble() : 1,
-                        data.has("thickness") ? data.get("thickness").getAsDouble() : 1);
+                        data.has("thickness") ? data.get("thickness").getAsDouble() : 1,
+                        data.has("breach") ? BreachModel.Material.valueOf(data.get("breach").getAsString().toUpperCase(Locale.ROOT)) : null);
                 if (key.startsWith("#")) TAGS.put(TagKey.create(Registries.BLOCK,Identifier.parse(key.substring(1))), medium);
                 else BLOCKS.put(Identifier.parse(key),medium);
             }
@@ -55,13 +65,18 @@ final class BunkerPath {
         }
     }
 
-    private static Medium lookup(BlockState state) {
+    static Medium lookup(BlockState state) {
         var direct = BLOCKS.get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
         if (direct != null) return direct;
         for (var entry : TAGS.entrySet()) if (state.is(entry.getKey())) return entry.getValue();
         return null;
     }
 
+
+    static Medium medium(BlockState state) {
+        var entry = lookup(state);
+        return entry == null ? DEFAULT : entry;
+    }
 
     private static Medium material(ServerLevel level, BlockPos p, BlockState state) {
         if (state.hasBlockEntity() || state.getDestroySpeed(level, p) < 0) return STOP;

@@ -22,10 +22,10 @@ public final class SmokeVolume {
     private static final RenderStateDataKey<List<Segment>> KEY = RenderStateDataKey.create();
     private static RenderType renderType;
 
-    public static boolean enabled() { return renderType != null; }
+    public static boolean enabled() { return renderType != null && PlumeVolume.enabled(); }
 
     public void initialize(Consumer<Frame> sources) {
-        if (!PlumeVolume.enabled()) return;
+        if (!PlumeVolume.registered()) return;
         renderType = PlumeVolume.pipeline("fuel_smoke");
         LevelRenderEvents.END_EXTRACTION.register(context -> {
             var state = context.levelState();
@@ -35,6 +35,7 @@ public final class SmokeVolume {
             ((FabricRenderState) (Object) state).setData(KEY, List.copyOf(frame.segments));
         });
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
+            if (!enabled()) return;
             var state = (FabricRenderState) (Object) context.levelState();
             var segments = state.getData(KEY);
             if (segments != null) for (var segment : segments) segment.draw(context);

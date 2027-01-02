@@ -117,7 +117,7 @@ final class ExposureWork {
             Illness.addDose(e, (float)(rem / PromptRadiationModel.REM_PER_GY), clock);
         }
 
-        private static boolean visible(ServerLevel w, LivingEntity e, Vec3 eye, Vec3 at) {
+        static boolean visible(ServerLevel w, LivingEntity e, Vec3 eye, Vec3 at) {
             // Clip from the subject towards the flash, stopping at the edge of the loaded area.
             Vec3 delta = at.subtract(eye);
             double length = delta.length();

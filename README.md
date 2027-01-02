@@ -2,6 +2,8 @@
 
 > **Fabric 26.3 development branch** · [Test installation and controls](docs/guide/fabric.md) · [Port status and verification](docs/FABRIC.md)
 >
+> Build 12 adds saved blast work, shelter checks and a cloud mesh for active Iris packs.
+>
 > Test the Strike Designator and all six weapon selections in loaded terrain. Flight, damage and effects are experimental. Use a fresh instance and a disposable world. The feature list below describes the original NeoForge edition.
 
 ![Incoming: a nuclear fireball rising over the horizon at night](docs/media/banner.jpg)
